@@ -47,7 +47,7 @@ RSpec.describe "config/storage.yml" do # rubocop:disable RSpec/DescribeClass
       "force_path_style" => true,
       "public" => false,
       "region" => "ru-central-1",
-      "bucket" => "db_backup",
+      "bucket" => "db-backup",
       "endpoint" => "http://192.168.1.14:9010",
       "request_checksum_calculation" => "when_required",
       "response_checksum_validation" => "when_required"
