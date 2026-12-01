@@ -51,6 +51,7 @@ env:
     - AWS_ACCESS_KEY_ID
     - AWS_SECRET_ACCESS_KEY
     # ops_backups shells out to pg_dump with this URL. Rails applies it to primary only.
+    # Host underscore is percent-encoded in .kamal/secrets (Ruby 4 URI).
     - DATABASE_URL
   clear:
     # Run the Solid Queue Supervisor inside the web server's Puma process to do jobs.
