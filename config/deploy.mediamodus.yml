@@ -113,9 +113,11 @@ accessories:
   #
   #   bin/deploy accessory boot vpn-station -d mediamodus
   #   bin/deploy accessory boot vpn-hub -d mediamodus
-  # UI только на localhost сервера:
-  #   ssh -p 5956 -L 51821:127.0.0.1:51821 -L 51823:127.0.0.1:51823 administrator@95.170.176.130
-  #   http://127.0.0.1:51821 — станции, http://127.0.0.1:51823 — S3.
+  # UI vpn-station: HOST=0.0.0.0 (не 10.20.0.1 — иначе EADDRNOTAVAIL:
+  # веб стартует до wg0). Доступ с VPN: http://10.20.0.1:51821
+  # UI vpn-hub пока localhost; форвард при необходимости:
+  #   ssh -p 5956 -L 51823:127.0.0.1:51823 administrator@95.170.176.130
+  # На MikroTik не публикуйте 51821/51823 в WAN.
   # В клиенте PersistentKeepalive = 25. Проверка: ssh -p 5956 administrator@10.11.0.1
   # со станции curl -I http://10.11.0.2:9000
   #
@@ -152,7 +154,8 @@ accessories:
         INIT_ALLOWED_IPS: 10.11.0.0/22,10.20.0.0/22
         DISABLE_IPV6: "true"
         INSECURE: "true"
-        HOST: 127.0.0.1
+        # 0.0.0.0: UI поднимается до wg0; с VPN ходите на 10.20.0.1:51821
+        HOST: "0.0.0.0"
         PORT: "51821"
         WG_INTERFACE: wg0
       secret:
