@@ -188,7 +188,7 @@ accessories:
         INIT_ALLOWED_IPS: 10.11.0.0/22,10.20.0.0/22
         DISABLE_IPV6: "true"
         INSECURE: "true"
-        HOST: 127.0.0.1
+        HOST: "0.0.0.0"
         PORT: "51823"
         WG_INTERFACE: wg1
       secret:
