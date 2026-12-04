@@ -249,4 +249,42 @@ module AdminHelper
   def admin_validated_service_clip_options(rotation, content_kinds: ServiceTheme.clip_content_kinds_for("video"))
     admin_validated_theme_clip_options(rotation, content_type: :service, content_kinds:)
   end
+
+  def admin_uptime(seconds)
+    return t("admin.crud.none") if seconds.nil?
+
+    total = seconds.to_i
+    return t("admin.stations.uptime_seconds", count: total) if total < 60
+
+    hours = total / 3600
+    minutes = (total % 3600) / 60
+    parts = []
+    parts << t("admin.stations.uptime_hours", count: hours) if hours.positive?
+    parts << t("admin.stations.uptime_minutes", count: minutes) if minutes.positive? || hours.zero?
+    parts.join(" ")
+  end
+
+  def admin_telemetry_age(reported_at, now: Time.current)
+    return t("admin.crud.none") if reported_at.blank?
+
+    distance_of_time_in_words(reported_at, now, include_seconds: true)
+  end
+
+  def admin_telemetry_stale?(reported_at, interval_seconds:, now: Time.current, threshold_factor: 3)
+    return false if reported_at.blank?
+
+    interval = [ interval_seconds.to_i, 1 ].max
+    reported_at < (now - (threshold_factor * interval).seconds)
+  end
+
+  def admin_telemetry_url(url, length: 56)
+    return t("admin.crud.none") if url.blank?
+
+    truncated = truncate(url, length: length, omission: "…")
+    tag.span(truncated, title: url, class: "font-mono text-xs break-all")
+  end
+
+  def admin_telemetry_show_wakefulness?(rows)
+    rows.any? { |row| row.wakefulness.present? }
+  end
 end

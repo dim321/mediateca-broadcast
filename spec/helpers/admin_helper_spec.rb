@@ -98,4 +98,60 @@ RSpec.describe AdminHelper, type: :helper do
       expect(helper.admin_nav_group_icon(:unknown)).to be_nil
     end
   end
+
+  describe "#admin_uptime" do
+    it "formats seconds under one minute" do
+      expect(helper.admin_uptime(0)).to eq(I18n.t("admin.stations.uptime_seconds", count: 0))
+      expect(helper.admin_uptime(59)).to eq(I18n.t("admin.stations.uptime_seconds", count: 59))
+    end
+
+    it "formats whole minutes and hours" do
+      expect(helper.admin_uptime(60)).to eq(I18n.t("admin.stations.uptime_minutes", count: 1))
+      expect(helper.admin_uptime(3600)).to eq(I18n.t("admin.stations.uptime_hours", count: 1))
+      expect(helper.admin_uptime(3661)).to eq(
+        "#{I18n.t("admin.stations.uptime_hours", count: 1)} #{I18n.t("admin.stations.uptime_minutes", count: 1)}"
+      )
+    end
+  end
+
+  describe "#admin_telemetry_stale?" do
+    let(:now) { Time.utc(2026, 12, 4, 12, 0, 0) }
+
+    it "is false within the threshold window" do
+      expect(
+        helper.admin_telemetry_stale?(now - 179.seconds, interval_seconds: 60, now: now, threshold_factor: 3)
+      ).to be false
+    end
+
+    it "is true past three intervals" do
+      expect(
+        helper.admin_telemetry_stale?(now - 181.seconds, interval_seconds: 60, now: now, threshold_factor: 3)
+      ).to be true
+    end
+  end
+
+  describe "#admin_telemetry_url" do
+    it "truncates long urls and keeps the full value in title" do
+      url = "http://192.168.33.1:8091/#{'a' * 80}"
+
+      html = helper.admin_telemetry_url(url, length: 40)
+
+      expect(html).to include("title=\"#{url}\"")
+      expect(html).to include("…")
+    end
+  end
+
+  describe "#admin_telemetry_show_wakefulness?" do
+    it "hides the column when every row is blank" do
+      rows = [ instance_double(ScreenTelemetrySnapshot, wakefulness: ""), instance_double(ScreenTelemetrySnapshot, wakefulness: nil) ]
+
+      expect(helper.admin_telemetry_show_wakefulness?(rows)).to be false
+    end
+
+    it "shows the column when any row reports a value" do
+      rows = [ instance_double(ScreenTelemetrySnapshot, wakefulness: ""), instance_double(ScreenTelemetrySnapshot, wakefulness: "Awake") ]
+
+      expect(helper.admin_telemetry_show_wakefulness?(rows)).to be true
+    end
+  end
 end
