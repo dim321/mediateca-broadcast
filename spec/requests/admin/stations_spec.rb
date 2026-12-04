@@ -209,10 +209,10 @@ RSpec.describe "Admin stations", type: :request do
 
   it "shows the latest telemetry snapshot" do
     station = create(:station, location: location)
-    screen = create(:screen, station:)
+    screen = create(:screen, station:, updated_at: Time.utc(2026, 10, 9, 10, 30, 0))
     StationTelemetrySnapshot.create!(
       station: station,
-      reported_at: Time.utc(2026, 10, 9, 11, 0, 0),
+      reported_at: 1.hour.ago,
       uptime_seconds: 3600,
       package_etag: "W/\"pkg\"",
       broadcast_ok: true,
@@ -221,7 +221,7 @@ RSpec.describe "Admin stations", type: :request do
     ScreenTelemetrySnapshot.create!(
       screen: screen,
       station: station,
-      reported_at: Time.utc(2026, 10, 9, 11, 0, 0),
+      reported_at: 1.hour.ago,
       reachable: true,
       agent_ok: true,
       playing: false,
@@ -238,6 +238,55 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).to include("pkg")
     expect(response.body).to include("player down")
     expect(response.body).to include("404")
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_uptime"))
+    expect(response.body).to include(I18n.t("admin.stations.uptime_hours", count: 1))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_last_seen"))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_stale_hint", threshold: 3))
+    expect(response.body).to include("text-amber-700")
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_reachable"))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_agent_ok"))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_url"))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_stream_port"))
+    expect(response.body).to include("http://192.168.33.1:8091/")
+    expect(response.body).to include("8091")
+    expect(response.body).to include(I18n.t("admin.crud.yes"))
+    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_wakefulness"))
+    expect(response.body).not_to include("broadcast_clients")
+    expect(response.body).to include(screen.updated_at.utc.iso8601)
+    expect(response.body).to include(Screen.human_attribute_name(:updated_at))
+  end
+
+  it "shows wakefulness when at least one screen reports it" do
+    station = create(:station, location: location)
+    screen = create(:screen, station:)
+    StationTelemetrySnapshot.create!(
+      station: station,
+      reported_at: Time.current,
+      uptime_seconds: 120,
+      package_etag: "W/\"fresh\"",
+      broadcast_ok: true,
+      ignored_screen_ids: []
+    )
+    ScreenTelemetrySnapshot.create!(
+      screen: screen,
+      station: station,
+      reported_at: Time.current,
+      reachable: true,
+      agent_ok: true,
+      playing: true,
+      url: "http://192.168.33.1:8091/",
+      wakefulness: "Awake",
+      stream_port: 8091,
+      broadcast_clients: 0,
+      last_error: nil
+    )
+
+    get admin_station_path(station)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_wakefulness"))
+    expect(response.body).to include("Awake")
+    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_stale_hint", threshold: 3))
   end
 
   it "renders the current playlist starts_at without offset, source, or media plan columns" do
