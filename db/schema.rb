@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_07_093000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -413,8 +413,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_093000) do
     t.string "last_error"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "buffer_ms"
+    t.string "device_kind"
     t.index ["screen_id"], name: "index_screen_telemetry_snapshots_on_screen_id", unique: true
     t.index ["station_id"], name: "index_screen_telemetry_snapshots_on_station_id"
+    t.check_constraint "device_kind IS NULL OR device_kind IN ('tv', 'mediabox')", name: "screen_telemetry_snapshots_device_kind_tv_or_mediabox"
   end
 
   create_table "screens", force: :cascade do |t|
@@ -429,10 +432,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_093000) do
     t.macaddr "mac_address"
     t.inet "ip_address"
     t.boolean "network_registered", default: false, null: false
+    t.string "device_kind"
     t.index ["owner_organization_id"], name: "index_screens_on_owner_organization_id"
     t.index ["station_id", "mac_address"], name: "index_screens_on_station_id_and_mac_address", unique: true, where: "(mac_address IS NOT NULL)"
     t.index ["station_id", "name"], name: "index_screens_on_station_id_and_name", unique: true
     t.index ["station_id"], name: "index_screens_on_station_id"
+    t.check_constraint "device_kind IS NULL OR device_kind IN ('tv', 'mediabox')", name: "screens_device_kind_tv_or_mediabox"
     t.check_constraint "ip_address IS NULL OR family(ip_address) = 4 AND masklen(ip_address) = 32", name: "screens_ip_address_is_ipv4_host"
   end
 
@@ -478,6 +483,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_093000) do
     t.jsonb "ignored_screen_ids", default: [], null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "agent_version"
+    t.string "broadcast_error"
+    t.bigint "disk_free_bytes"
+    t.integer "cache_ready_count"
+    t.integer "cache_wanted_count"
     t.index ["station_id"], name: "index_station_telemetry_snapshots_on_station_id", unique: true
   end
 

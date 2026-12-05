@@ -47,6 +47,7 @@ module Agent
         name: screen.name,
         orientation: screen.orientation
       }
+      payload[:device_kind] = screen.device_kind if screen.device_kind.present?
       return payload unless ScreenWiring.wired?(screen)
 
       payload[:adb_serial] = ScreenWiring.adb_serial(screen)

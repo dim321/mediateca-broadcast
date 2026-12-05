@@ -20,8 +20,14 @@ module Api
 
           params.permit(
             :reported_at,
-            station: %i[uptime_seconds package_etag broadcast_ok],
-            screens: %i[screen_id reachable agent_ok playing url wakefulness stream_port broadcast_clients last_error]
+            station: %i[
+              uptime_seconds package_etag broadcast_ok
+              agent_version broadcast_error disk_free_bytes cache_ready_count cache_wanted_count
+            ],
+            screens: %i[
+              screen_id reachable agent_ok playing url wakefulness stream_port broadcast_clients last_error
+              buffer_ms device_kind
+            ]
           ).to_h
         end
       end

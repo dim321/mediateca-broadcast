@@ -153,4 +153,74 @@ RSpec.describe "Api::Agent::V1::Telemetries", type: :request do
     expect(snapshot.package_etag).to eq("W/\"empty\"")
     expect(snapshot.broadcast_ok).to be(false)
   end
+
+  # rubocop:disable RSpec/MultipleExpectations -- additive optional nullability matrix
+  it "accepts a legacy payload without P2 optional keys" do
+    post "/api/agent/v1/telemetry", params: payload, headers: agent_authorization_headers(token), as: :json
+
+    expect(response).to have_http_status(:accepted)
+    snapshot = station.reload.telemetry_snapshot
+    expect(snapshot.agent_version).to be_nil
+    expect(snapshot.broadcast_error).to be_nil
+    expect(snapshot.disk_free_bytes).to be_nil
+    expect(snapshot.cache_ready_count).to be_nil
+    expect(snapshot.cache_wanted_count).to be_nil
+    screen_snapshot = screen.reload.telemetry_snapshot
+    expect(screen_snapshot.buffer_ms).to be_nil
+    expect(screen_snapshot.device_kind).to be_nil
+  end
+  # rubocop:enable RSpec/MultipleExpectations
+
+  # rubocop:disable RSpec/MultipleExpectations -- one persistence contract for P2 fields
+  it "persists P2 optional telemetry fields when present" do
+    post "/api/agent/v1/telemetry",
+      params: payload.deep_merge(
+        station: {
+          agent_version: "v1.2.3",
+          broadcast_error: "ensure failed",
+          disk_free_bytes: 1_073_741_824,
+          cache_ready_count: 2,
+          cache_wanted_count: 3
+        },
+        screens: [
+          {
+            screen_id: screen.id,
+            reachable: true,
+            agent_ok: true,
+            playing: true,
+            url: "http://192.168.33.1:8091/",
+            wakefulness: "",
+            stream_port: 8091,
+            broadcast_clients: 0,
+            last_error: nil,
+            buffer_ms: 0,
+            device_kind: "mediabox"
+          }
+        ]
+      ),
+      headers: agent_authorization_headers(token),
+      as: :json
+
+    expect(response).to have_http_status(:accepted)
+    snapshot = station.reload.telemetry_snapshot
+    expect(snapshot.agent_version).to eq("v1.2.3")
+    expect(snapshot.broadcast_error).to eq("ensure failed")
+    expect(snapshot.disk_free_bytes).to eq(1_073_741_824)
+    expect(snapshot.cache_ready_count).to eq(2)
+    expect(snapshot.cache_wanted_count).to eq(3)
+    screen_snapshot = screen.reload.telemetry_snapshot
+    expect(screen_snapshot.buffer_ms).to eq(0)
+    expect(screen_snapshot.device_kind).to eq("mediabox")
+  end
+  # rubocop:enable RSpec/MultipleExpectations
+
+  it "returns 422 for an invalid device_kind" do
+    post "/api/agent/v1/telemetry",
+      params: payload.deep_merge(screens: [ payload[:screens].first.merge(device_kind: "phone") ]),
+      headers: agent_authorization_headers(token),
+      as: :json
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.parsed_body).to eq("error" => "invalid_telemetry")
+  end
 end
