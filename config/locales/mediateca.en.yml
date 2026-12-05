@@ -527,6 +527,7 @@ en:
         network_registered: Network registered
         operating_hours: Operating hours
         orientation: Orientation
+        device_kind: Device kind
         template_id: Broadcast portrait
         updated_at: Updated at
       station:
@@ -1025,12 +1026,20 @@ en:
       telemetry_uptime: Uptime
       telemetry_package_etag: Package ETag
       telemetry_broadcast_ok: Broadcast up
+      telemetry_broadcast_error: Ensure error
+      telemetry_agent_version: Agent version
+      telemetry_disk_free: Disk free
+      telemetry_disk_low_hint: under 1 GiB
+      telemetry_cache: Cache
+      telemetry_cache_counts: "%{ready}/%{wanted}"
       telemetry_ignored: Foreign screen ids
       telemetry_reachable: reachable
       telemetry_agent_ok: agent_ok
       telemetry_url: url
       telemetry_stream_port: stream_port
       telemetry_playing: playing
+      telemetry_buffer_ms: buffer_ms
+      telemetry_device_kind: Kind
       telemetry_wakefulness: wakefulness
       telemetry_last_error: last_error
       uptime_hours:
@@ -1276,6 +1285,9 @@ en:
       orientation:
         landscape: Landscape
         portrait: Portrait
+      device_kind:
+        tv: TV
+        mediabox: Media box
     user:
       role:
         manager: Manager
@@ -1386,6 +1398,7 @@ en:
         broadcast_point_groups: Broadcast point groups
         name: Name
         orientation: Orientation
+        device_kind: Device kind
         owner_organization: Owner organization
         play_logs: Play logs
         screen_tags: Screen tags

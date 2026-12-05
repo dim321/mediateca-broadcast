@@ -287,4 +287,41 @@ module AdminHelper
   def admin_telemetry_show_wakefulness?(rows)
     rows.any? { |row| row.wakefulness.present? }
   end
+
+  def admin_telemetry_show_device_kind?(rows)
+    rows.any? { |row| row.device_kind.present? }
+  end
+
+  def admin_telemetry_show_buffer_ms?(rows)
+    rows.any? { |row| !row.buffer_ms.nil? }
+  end
+
+  def admin_device_kind_label(kind)
+    return t("admin.crud.none") if kind.blank?
+
+    t("enums.screen.device_kind.#{kind}", default: kind.to_s)
+  end
+
+  def admin_bytes(bytes)
+    return t("admin.crud.none") if bytes.nil?
+
+    number_to_human_size(bytes.to_i)
+  end
+
+  def admin_cache_counts(ready, wanted)
+    return t("admin.crud.none") if ready.nil? && wanted.nil?
+
+    t("admin.stations.telemetry_cache_counts", ready: ready.to_i, wanted: wanted.to_i)
+  end
+
+  def admin_telemetry_disk_warning?(bytes, threshold: 1.gigabyte)
+    bytes.present? && bytes.to_i < threshold
+  end
+
+  def admin_telemetry_error(text, length: 80)
+    return t("admin.crud.none") if text.blank?
+
+    truncated = truncate(text, length: length, omission: "…")
+    tag.span(truncated, title: text, class: "font-mono text-xs break-all text-red-700")
+  end
 end

@@ -531,6 +531,7 @@ ru:
         network_registered: Зарегистрирован в сети
         operating_hours: Часы работы
         orientation: Ориентация
+        device_kind: Тип устройства
         template_id: Портрет эфира
         updated_at: Обновлён
       station:
@@ -1035,12 +1036,20 @@ ru:
       telemetry_uptime: Аптайм
       telemetry_package_etag: ETag пакета
       telemetry_broadcast_ok: Эфир поднят
+      telemetry_broadcast_error: Ошибка Ensure
+      telemetry_agent_version: Версия агента
+      telemetry_disk_free: Диск свободно
+      telemetry_disk_low_hint: меньше 1 ГиБ
+      telemetry_cache: Кэш
+      telemetry_cache_counts: "%{ready}/%{wanted}"
       telemetry_ignored: Чужие screen_id
       telemetry_reachable: reachable
       telemetry_agent_ok: agent_ok
       telemetry_url: url
       telemetry_stream_port: stream_port
       telemetry_playing: playing
+      telemetry_buffer_ms: buffer_ms
+      telemetry_device_kind: Тип
       telemetry_wakefulness: wakefulness
       telemetry_last_error: last_error
       uptime_hours:
@@ -1292,6 +1301,9 @@ ru:
       orientation:
         landscape: Альбомная
         portrait: Портретная
+      device_kind:
+        tv: ТВ
+        mediabox: Приставка
     user:
       role:
         manager: Менеджер
@@ -1401,6 +1413,7 @@ ru:
         broadcast_point_groups: Группы экранов
         name: Название
         orientation: Ориентация
+        device_kind: Тип устройства
         owner_organization: Организация-владелец
         play_logs: Журналы показов
         screen_tags: Теги экрана

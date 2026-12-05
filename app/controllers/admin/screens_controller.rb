@@ -89,6 +89,7 @@ module Admin
         :station_id,
         :name,
         :orientation,
+        :device_kind,
         :owner_organization_id,
         :template_id,
         :service_theme_id,

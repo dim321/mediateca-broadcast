@@ -7,6 +7,8 @@
 #  id                :bigint           not null, primary key
 #  agent_ok          :boolean          default(FALSE), not null
 #  broadcast_clients :integer          default(0), not null
+#  buffer_ms         :integer
+#  device_kind       :string
 #  last_error        :string
 #  playing           :boolean          default(FALSE), not null
 #  reachable         :boolean          default(FALSE), not null
@@ -30,10 +32,14 @@
 #  fk_rails_...  (station_id => stations.id)
 #
 class ScreenTelemetrySnapshot < ApplicationRecord
+  DEVICE_KINDS = %w[tv mediabox].freeze
+
   belongs_to :screen
   belongs_to :station
 
   validates :reported_at, presence: true
   validates :stream_port, :broadcast_clients,
     numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :buffer_ms, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :device_kind, inclusion: { in: DEVICE_KINDS }, allow_nil: true
 end
