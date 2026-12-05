@@ -166,7 +166,7 @@ RSpec.describe AdminHelper, type: :helper do
   describe "#admin_bytes" do
     it "formats bytes or none" do
       expect(helper.admin_bytes(nil)).to eq(I18n.t("admin.crud.none"))
-      expect(helper.admin_bytes(1024)).to match(/KB|KiB|kB/i)
+      expect(helper.admin_bytes(1024)).to match(/КБ|KB|KiB|kB/i)
     end
   end
 

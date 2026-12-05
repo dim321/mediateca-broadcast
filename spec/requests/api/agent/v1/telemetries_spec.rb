@@ -154,6 +154,7 @@ RSpec.describe "Api::Agent::V1::Telemetries", type: :request do
     expect(snapshot.broadcast_ok).to be(false)
   end
 
+  # rubocop:disable RSpec/MultipleExpectations -- additive optional nullability matrix
   it "accepts a legacy payload without P2 optional keys" do
     post "/api/agent/v1/telemetry", params: payload, headers: agent_authorization_headers(token), as: :json
 
@@ -168,7 +169,9 @@ RSpec.describe "Api::Agent::V1::Telemetries", type: :request do
     expect(screen_snapshot.buffer_ms).to be_nil
     expect(screen_snapshot.device_kind).to be_nil
   end
+  # rubocop:enable RSpec/MultipleExpectations
 
+  # rubocop:disable RSpec/MultipleExpectations -- one persistence contract for P2 fields
   it "persists P2 optional telemetry fields when present" do
     post "/api/agent/v1/telemetry",
       params: payload.deep_merge(
@@ -209,6 +212,7 @@ RSpec.describe "Api::Agent::V1::Telemetries", type: :request do
     expect(screen_snapshot.buffer_ms).to eq(0)
     expect(screen_snapshot.device_kind).to eq("mediabox")
   end
+  # rubocop:enable RSpec/MultipleExpectations
 
   it "returns 422 for an invalid device_kind" do
     post "/api/agent/v1/telemetry",

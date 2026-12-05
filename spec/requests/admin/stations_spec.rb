@@ -170,6 +170,7 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).to include(I18n.t("admin.crud.yes"))
     expect(screens_section.css("th[scope='col']").map(&:text)).to contain_exactly(
       Screen.human_attribute_name(:name),
+      Screen.human_attribute_name(:device_kind),
       Screen.human_attribute_name(:mac_address),
       Screen.human_attribute_name(:ip_address),
       Screen.human_attribute_name(:network_registered),
@@ -304,6 +305,7 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).not_to include(I18n.t("admin.stations.telemetry_stale_hint", threshold: 3))
   end
 
+  # rubocop:disable RSpec/MultipleExpectations -- one P2 telemetry UI surface
   it "shows P2 telemetry fields when present" do
     station = create(:station, location: location)
     screen = create(:screen, station:, device_kind: "tv")
@@ -322,19 +324,21 @@ RSpec.describe "Admin stations", type: :request do
 
     get admin_station_path(station)
 
-    expect(response.body).to include(I18n.t("admin.stations.telemetry_agent_version"))
-    expect(response.body).to include("v9.9.9")
-    expect(response.body).to include(I18n.t("admin.stations.telemetry_broadcast_error"))
-    expect(response.body).to include("port 8091 down")
-    expect(response.body).to include(I18n.t("admin.stations.telemetry_disk_free"))
-    expect(response.body).to include(I18n.t("admin.stations.telemetry_disk_low_hint"))
-    expect(response.body).to include(I18n.t("admin.stations.telemetry_cache_counts", ready: 1, wanted: 4))
-    expect(response.body).to include(I18n.t("admin.stations.telemetry_buffer_ms"))
-    expect(response.body).to include("900")
-    expect(response.body).to include(I18n.t("enums.screen.device_kind.mediabox"))
+    section = Nokogiri::HTML(response.body).at_css("[data-testid='station-telemetry']")
+    expect(section.text).to include(I18n.t("admin.stations.telemetry_agent_version"))
+    expect(section.text).to include("v9.9.9")
+    expect(section.text).to include(I18n.t("admin.stations.telemetry_broadcast_error"))
+    expect(section.text).to include("port 8091 down")
+    expect(section.text).to include(I18n.t("admin.stations.telemetry_disk_free"))
+    expect(section.text).to include(I18n.t("admin.stations.telemetry_disk_low_hint"))
+    expect(section.text).to include(I18n.t("admin.stations.telemetry_cache_counts", ready: 1, wanted: 4))
+    expect(section.text).to include(I18n.t("admin.stations.telemetry_buffer_ms"))
+    expect(section.text).to include("900")
+    expect(section.text).to include(I18n.t("enums.screen.device_kind.mediabox"))
     expect(response.body).to include(I18n.t("enums.screen.device_kind.tv"))
     expect(response.body).not_to include("broadcast_clients")
   end
+  # rubocop:enable RSpec/MultipleExpectations
 
   it "hides buffer_ms and device_kind columns when absent" do
     station = create(:station, location: location)
@@ -343,9 +347,11 @@ RSpec.describe "Admin stations", type: :request do
 
     get admin_station_path(station)
 
-    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_buffer_ms"))
-    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_device_kind"))
-    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_broadcast_error"))
+    section = Nokogiri::HTML(response.body).at_css("[data-testid='station-telemetry']")
+    headers = section.css("th").map(&:text)
+    expect(headers).not_to include(I18n.t("admin.stations.telemetry_buffer_ms"))
+    expect(headers).not_to include(I18n.t("admin.stations.telemetry_device_kind"))
+    expect(section.text).not_to include(I18n.t("admin.stations.telemetry_broadcast_error"))
   end
 
   it "renders the current playlist starts_at without offset, source, or media plan columns" do
