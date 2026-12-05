@@ -192,12 +192,12 @@ RSpec.describe "Admin stations", type: :request do
 
   it "shows none for missing station screen addresses" do
     station = create(:station, location: location)
-    create(:screen, station:, mac_address: nil, ip_address: nil)
+    create(:screen, station:, mac_address: nil, ip_address: nil, device_kind: nil)
 
     get admin_station_path(station)
 
     screens_section = Nokogiri::HTML(response.body).at_css("[data-testid='station-screens']")
-    expect(screens_section.text.scan(I18n.t("admin.crud.none")).size).to eq(2)
+    expect(screens_section.text.scan(I18n.t("admin.crud.none")).size).to eq(3)
   end
 
   it "shows the station screens empty state" do
@@ -208,7 +208,7 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).to include(I18n.t("admin.stations.screens.empty"))
   end
 
-  def create_telemetry_snapshot!(station:, screen:, reported_at:, wakefulness: "", **station_attrs)
+  def create_telemetry_snapshot!(station:, screen:, reported_at:, wakefulness: "", buffer_ms: nil, device_kind: nil, **station_attrs)
     StationTelemetrySnapshot.create!(
       {
         station: station,
@@ -230,7 +230,9 @@ RSpec.describe "Admin stations", type: :request do
       wakefulness: wakefulness,
       stream_port: 8091,
       broadcast_clients: 0,
-      last_error: "player down"
+      last_error: "player down",
+      buffer_ms: buffer_ms,
+      device_kind: device_kind
     )
   end
 
@@ -300,6 +302,50 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).to include(I18n.t("admin.stations.telemetry_wakefulness"))
     expect(response.body).to include("Awake")
     expect(response.body).not_to include(I18n.t("admin.stations.telemetry_stale_hint", threshold: 3))
+  end
+
+  it "shows P2 telemetry fields when present" do
+    station = create(:station, location: location)
+    screen = create(:screen, station:, device_kind: "tv")
+    create_telemetry_snapshot!(
+      station:,
+      screen:,
+      reported_at: Time.current,
+      agent_version: "v9.9.9",
+      broadcast_error: "port 8091 down",
+      disk_free_bytes: 512.megabytes,
+      cache_ready_count: 1,
+      cache_wanted_count: 4,
+      buffer_ms: 900,
+      device_kind: "mediabox"
+    )
+
+    get admin_station_path(station)
+
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_agent_version"))
+    expect(response.body).to include("v9.9.9")
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_broadcast_error"))
+    expect(response.body).to include("port 8091 down")
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_disk_free"))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_disk_low_hint"))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_cache_counts", ready: 1, wanted: 4))
+    expect(response.body).to include(I18n.t("admin.stations.telemetry_buffer_ms"))
+    expect(response.body).to include("900")
+    expect(response.body).to include(I18n.t("enums.screen.device_kind.mediabox"))
+    expect(response.body).to include(I18n.t("enums.screen.device_kind.tv"))
+    expect(response.body).not_to include("broadcast_clients")
+  end
+
+  it "hides buffer_ms and device_kind columns when absent" do
+    station = create(:station, location: location)
+    screen = create(:screen, station:)
+    create_telemetry_snapshot!(station:, screen:, reported_at: Time.current)
+
+    get admin_station_path(station)
+
+    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_buffer_ms"))
+    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_device_kind"))
+    expect(response.body).not_to include(I18n.t("admin.stations.telemetry_broadcast_error"))
   end
 
   it "renders the current playlist starts_at without offset, source, or media plan columns" do

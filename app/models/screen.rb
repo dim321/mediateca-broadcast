@@ -12,6 +12,7 @@
 #  network_registered                    :boolean          default(FALSE), not null
 #  operating_hours                       :jsonb            not null
 #  orientation                           :string           default("landscape"), not null
+#  device_kind                           :string
 #  created_at                            :datetime         not null
 #  updated_at                            :datetime         not null
 #  owner_organization_id                 :bigint
@@ -59,6 +60,11 @@ class Screen < ApplicationRecord
     portrait: "portrait"
   }, default: :landscape
 
+  enum :device_kind, {
+    tv: "tv",
+    mediabox: "mediabox"
+  }, validate: { allow_nil: true }
+
   attribute :location_id, :integer
   attribute :template_id, :integer
   attribute :service_theme_id, :integer
@@ -85,6 +91,7 @@ class Screen < ApplicationRecord
 
   before_validation :assign_default_name, on: :create
   before_validation :clear_operator_owner
+  before_validation :normalize_blank_device_kind
   before_destroy :prevent_destroying_sole_audio_screen
 
   def location_id
@@ -137,6 +144,10 @@ class Screen < ApplicationRecord
     return unless owner_organization&.operator?
 
     self.owner_organization = nil
+  end
+
+  def normalize_blank_device_kind
+    self.device_kind = nil if device_kind.blank?
   end
 
   def owner_organization_must_be_client

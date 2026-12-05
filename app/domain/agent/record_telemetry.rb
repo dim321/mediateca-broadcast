@@ -2,6 +2,8 @@
 
 module Agent
   class RecordTelemetry < BaseService
+    DEVICE_KINDS = %w[tv mediabox].freeze
+
     def initialize(station:, payload:)
       @station = station
       @payload = payload.deep_stringify_keys
@@ -39,7 +41,12 @@ module Agent
         uptime_seconds: integer!(row.fetch("uptime_seconds")),
         package_etag: row.fetch("package_etag", "").to_s,
         broadcast_ok: boolean!(row.fetch("broadcast_ok")),
-        ignored_screen_ids: ignored_ids
+        ignored_screen_ids: ignored_ids,
+        agent_version: optional_string(row, "agent_version"),
+        broadcast_error: nullable_string(row["broadcast_error"]),
+        disk_free_bytes: optional_integer(row, "disk_free_bytes"),
+        cache_ready_count: optional_integer(row, "cache_ready_count"),
+        cache_wanted_count: optional_integer(row, "cache_wanted_count")
       )
     end
 
@@ -61,7 +68,9 @@ module Agent
           wakefulness: row.fetch("wakefulness", "").to_s,
           stream_port: integer!(row.fetch("stream_port", 0)),
           broadcast_clients: integer!(row.fetch("broadcast_clients", 0)),
-          last_error: nullable_string(row["last_error"])
+          last_error: nullable_string(row["last_error"]),
+          buffer_ms: optional_integer(row, "buffer_ms"),
+          device_kind: optional_device_kind(row)
         )
       end
       station.screen_telemetry_snapshots.where.not(screen_id: kept_ids).delete_all
@@ -80,6 +89,30 @@ module Agent
 
     def integer!(value)
       Integer(value)
+    end
+
+    def optional_integer(row, key)
+      return unless row.key?(key)
+      return if row[key].nil?
+
+      Integer(row[key])
+    end
+
+    def optional_string(row, key)
+      return unless row.key?(key)
+      return if row[key].nil?
+
+      row[key].to_s
+    end
+
+    def optional_device_kind(row)
+      return unless row.key?("device_kind")
+      return if row["device_kind"].nil?
+
+      value = row["device_kind"].to_s
+      raise ArgumentError, "device_kind_invalid" unless DEVICE_KINDS.include?(value)
+
+      value
     end
 
     def nullable_string(value)

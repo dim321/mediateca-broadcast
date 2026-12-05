@@ -154,4 +154,27 @@ RSpec.describe AdminHelper, type: :helper do
       expect(helper.admin_telemetry_show_wakefulness?(rows)).to be true
     end
   end
+
+  describe "#admin_device_kind_label" do
+    it "renders localized labels" do
+      expect(helper.admin_device_kind_label("tv")).to eq(I18n.t("enums.screen.device_kind.tv"))
+      expect(helper.admin_device_kind_label("mediabox")).to eq(I18n.t("enums.screen.device_kind.mediabox"))
+      expect(helper.admin_device_kind_label(nil)).to eq(I18n.t("admin.crud.none"))
+    end
+  end
+
+  describe "#admin_bytes" do
+    it "formats bytes or none" do
+      expect(helper.admin_bytes(nil)).to eq(I18n.t("admin.crud.none"))
+      expect(helper.admin_bytes(1024)).to match(/KB|KiB|kB/i)
+    end
+  end
+
+  describe "#admin_telemetry_disk_warning?" do
+    it "warns under 1 GiB" do
+      expect(helper.admin_telemetry_disk_warning?(512.megabytes)).to be true
+      expect(helper.admin_telemetry_disk_warning?(2.gigabytes)).to be false
+      expect(helper.admin_telemetry_disk_warning?(nil)).to be false
+    end
+  end
 end

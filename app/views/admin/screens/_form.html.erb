@@ -67,6 +67,13 @@
   </div>
 
   <div class="mb-5">
+    <%= f.label :device_kind, class: admin_label_class %>
+    <%= f.select :device_kind, admin_enum_options(Screen, :device_kind),
+          { include_blank: t("admin.crud.none") },
+          class: admin_select_class %>
+  </div>
+
+  <div class="mb-5">
     <%= f.label :template_id, BroadcastPortrait.model_name.human, class: admin_label_class %>
     <%= f.collection_select :template_id,
           BroadcastPortrait.templates.order(:name), :id, :name,

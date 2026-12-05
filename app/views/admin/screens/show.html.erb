@@ -17,6 +17,12 @@
       <dd class="mt-1 text-sm text-gray-900"><%= admin_enum_label(@screen, :orientation) %></dd>
     </div>
     <div>
+      <dt class="text-sm font-medium text-gray-500"><%= Screen.human_attribute_name(:device_kind) %></dt>
+      <dd class="mt-1 text-sm text-gray-900">
+        <%= @screen.device_kind.present? ? admin_enum_label(@screen, :device_kind) : t("admin.crud.none") %>
+      </dd>
+    </div>
+    <div>
       <dt class="text-sm font-medium text-gray-500"><%= Screen.human_attribute_name(:owner_organization) %></dt>
       <dd class="mt-1 text-sm text-gray-900"><%= admin_link_to_record(@screen.owner_organization) %></dd>
     </div>

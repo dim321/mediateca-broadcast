@@ -28,6 +28,20 @@ RSpec.describe Agent::ConfigBuilder do
       )
     end
 
+    it "includes device_kind when set on the screen" do
+      station = create(:station, offline_cache_hours: 12)
+      screen = create(:screen, station:, device_kind: "mediabox")
+
+      expect(described_class.call(station:)[:screens]).to eq([
+        {
+          id: screen.id,
+          name: screen.name,
+          orientation: "landscape",
+          device_kind: "mediabox"
+        }
+      ])
+    end
+
     it "omits tv_monitor when the station has no settings row" do
       station = create(:station)
 

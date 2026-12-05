@@ -109,6 +109,7 @@
         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
           <tr>
             <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:name) %></th>
+            <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:device_kind) %></th>
             <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:mac_address) %></th>
             <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:ip_address) %></th>
             <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:network_registered) %></th>
@@ -121,6 +122,7 @@
               <th scope="row" class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">
                 <%= link_to screen.name, admin_screen_path(screen), class: "text-blue-700 hover:underline" %>
               </th>
+              <td class="px-4 py-3"><%= admin_device_kind_label(screen.device_kind) %></td>
               <td class="px-4 py-3"><%= screen.mac_address&.to_s || t("admin.crud.none") %></td>
               <td class="px-4 py-3"><%= screen.ip_address&.to_s || t("admin.crud.none") %></td>
               <td class="px-4 py-3"><%= admin_boolean(screen.network_registered) %></td>
@@ -141,6 +143,9 @@
     <% interval = @station.tv_monitor&.telemetry_interval_seconds || 60 %>
     <% stale = admin_telemetry_stale?(@telemetry.reported_at, interval_seconds: interval) %>
     <% show_wakefulness = admin_telemetry_show_wakefulness?(@screen_telemetry) %>
+    <% show_device_kind = admin_telemetry_show_device_kind?(@screen_telemetry) %>
+    <% show_buffer_ms = admin_telemetry_show_buffer_ms?(@screen_telemetry) %>
+    <% disk_low = admin_telemetry_disk_warning?(@telemetry.disk_free_bytes) %>
     <dl class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-sm text-gray-900">
       <div>
         <dt class="text-gray-500"><%= t("admin.stations.telemetry_last_seen") %></dt>
@@ -157,12 +162,35 @@
         <dd><%= admin_uptime(@telemetry.uptime_seconds) %></dd>
       </div>
       <div>
+        <dt class="text-gray-500"><%= t("admin.stations.telemetry_agent_version") %></dt>
+        <dd><%= @telemetry.agent_version.presence || t("admin.crud.none") %></dd>
+      </div>
+      <div>
         <dt class="text-gray-500"><%= t("admin.stations.telemetry_package_etag") %></dt>
         <dd><%= @telemetry.package_etag.presence || t("admin.crud.none") %></dd>
       </div>
       <div>
         <dt class="text-gray-500"><%= t("admin.stations.telemetry_broadcast_ok") %></dt>
         <dd><%= admin_boolean(@telemetry.broadcast_ok) %></dd>
+      </div>
+      <% if @telemetry.broadcast_error.present? %>
+        <div>
+          <dt class="text-gray-500"><%= t("admin.stations.telemetry_broadcast_error") %></dt>
+          <dd><%= admin_telemetry_error(@telemetry.broadcast_error) %></dd>
+        </div>
+      <% end %>
+      <div>
+        <dt class="text-gray-500"><%= t("admin.stations.telemetry_disk_free") %></dt>
+        <dd class="<%= disk_low ? "text-amber-700" : nil %>">
+          <%= admin_bytes(@telemetry.disk_free_bytes) %>
+          <% if disk_low %>
+            <span class="ml-1 text-xs font-medium text-amber-700"><%= t("admin.stations.telemetry_disk_low_hint") %></span>
+          <% end %>
+        </dd>
+      </div>
+      <div>
+        <dt class="text-gray-500"><%= t("admin.stations.telemetry_cache") %></dt>
+        <dd><%= admin_cache_counts(@telemetry.cache_ready_count, @telemetry.cache_wanted_count) %></dd>
       </div>
       <div>
         <dt class="text-gray-500"><%= t("admin.stations.telemetry_ignored") %></dt>
@@ -174,9 +202,15 @@
         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
           <tr>
             <th class="px-4 py-3"><%= Screen.model_name.human %></th>
+            <% if show_device_kind %>
+              <th class="px-4 py-3"><%= t("admin.stations.telemetry_device_kind") %></th>
+            <% end %>
             <th class="px-4 py-3"><%= t("admin.stations.telemetry_reachable") %></th>
             <th class="px-4 py-3"><%= t("admin.stations.telemetry_agent_ok") %></th>
             <th class="px-4 py-3"><%= t("admin.stations.telemetry_playing") %></th>
+            <% if show_buffer_ms %>
+              <th class="px-4 py-3"><%= t("admin.stations.telemetry_buffer_ms") %></th>
+            <% end %>
             <th class="px-4 py-3"><%= t("admin.stations.telemetry_url") %></th>
             <th class="px-4 py-3"><%= t("admin.stations.telemetry_stream_port") %></th>
             <% if show_wakefulness %>
@@ -189,9 +223,15 @@
           <% @screen_telemetry.each do |row| %>
             <tr class="bg-white border-b">
               <td class="px-4 py-3"><%= row.screen.name %></td>
+              <% if show_device_kind %>
+                <td class="px-4 py-3"><%= admin_device_kind_label(row.device_kind) %></td>
+              <% end %>
               <td class="px-4 py-3"><%= admin_boolean(row.reachable) %></td>
               <td class="px-4 py-3"><%= admin_boolean(row.agent_ok) %></td>
               <td class="px-4 py-3"><%= admin_boolean(row.playing) %></td>
+              <% if show_buffer_ms %>
+                <td class="px-4 py-3"><%= row.buffer_ms.nil? ? t("admin.crud.none") : row.buffer_ms %></td>
+              <% end %>
               <td class="px-4 py-3"><%= admin_telemetry_url(row.url) %></td>
               <td class="px-4 py-3"><%= row.stream_port.to_i.positive? ? row.stream_port : t("admin.crud.none") %></td>
               <% if show_wakefulness %>
