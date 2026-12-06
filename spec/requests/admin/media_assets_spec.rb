@@ -33,10 +33,22 @@ RSpec.describe "Admin media assets", type: :request do
     expect(file_input["multiple"]).to eq("multiple")
     expect(file_input["data-clip-upload-target"]).to eq("input")
     expect(response.body).to include(
-      I18n.t("admin.media_assets.upload_multiple_hint"),
       I18n.t("admin.media_assets.upload_progress"),
       I18n.t("admin.media_assets.upload_too_many")
     )
+  end
+
+  it "places the multi-file upload hint beside the file label" do
+    get admin_media_assets_path
+
+    document = Nokogiri::HTML(response.body)
+    form = document.at_css('form[data-controller="clip-upload"]')
+    file_input = form.at_css('input[type="file"][name="media_asset[file]"]')
+    file_label = form.at_css('label[for="media_asset_file"]')
+    hint = I18n.t("admin.media_assets.upload_multiple_hint")
+
+    expect(file_label.text).to include(hint)
+    expect(file_input.next_element&.text).not_to include(hint)
   end
 
   it "defaults organization to the operator and placement to service" do
