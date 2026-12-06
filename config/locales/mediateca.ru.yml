@@ -1110,6 +1110,12 @@ ru:
       updated: Тематика обновлена.
       upload: Файл
       upload_submit: Загрузить
+      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка идёт по одному.
+      upload_progress: "Загрузка %{current} из %{total}…"
+      upload_too_many: Можно выбрать не больше 20 файлов.
+      upload_batch_done: "Загружено файлов: %{count}."
+      upload_batch_partial: "Загружено %{succeeded} из %{total}. Ошибки: %{failed}."
+      upload_batch_failed: Не удалось загрузить файлы.
       place_prompt: Проверенный ролик
       place_submit: Добавить в папку
       remove_submit: Удалить из папки
