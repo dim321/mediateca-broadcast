@@ -61,7 +61,10 @@
           <%= hidden_field_tag "clip[content_type]", content_type, id: "clip_content_type_#{role}" %>
           <%= hidden_field_tag "clip[visibility]", "network", id: "clip_visibility_#{role}" %>
           <div>
-            <label for="clip_file_<%= role %>" class="<%= admin_label_class %>"><%= t("admin.service_themes.upload") %></label>
+            <label for="clip_file_<%= role %>" class="<%= admin_label_class %>">
+              <%= t("admin.service_themes.upload") %>
+              <span class="ms-2 font-normal text-xs text-gray-500"><%= t("admin.service_themes.upload_multiple_hint") %></span>
+            </label>
             <%= file_field_tag "clip[file]",
                   id: "clip_file_#{role}",
                   required: true,
@@ -72,7 +75,6 @@
                     clip_upload_target: "input",
                     action: "change->clip-upload#validateSelection"
                   } %>
-            <p class="mt-1 text-xs text-gray-500"><%= t("admin.service_themes.upload_multiple_hint") %></p>
             <p class="mt-2 text-sm text-gray-600" data-clip-upload-target="status" hidden aria-live="polite"></p>
           </div>
           <%= submit_tag t("admin.service_themes.upload_submit"),
