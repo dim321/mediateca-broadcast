@@ -13,7 +13,28 @@ RSpec.describe Agent::Screens::NormalizeDiscovery do
     expect(pair).to be_a(described_class::Pair)
     expect(pair.mac_address).to eq("aa:bb:cc:dd:ee:ff")
     expect(pair.ip_address).to eq(IPAddr.new("192.0.2.10"))
+    expect(pair.device_kind).to be_nil
     expect(pair).to be_frozen
+  end
+
+  it "keeps optional device_kind when tv or mediabox" do
+    screens = [ { mac_address: "aa:bb:cc:dd:ee:ff", ip_address: "192.0.2.10", device_kind: "mediabox" } ]
+
+    expect(described_class.call(screens:).first.device_kind).to eq("mediabox")
+  end
+
+  it "treats blank device_kind as absent" do
+    screens = [ { mac_address: "aa:bb:cc:dd:ee:ff", ip_address: "192.0.2.10", device_kind: "" } ]
+
+    expect(described_class.call(screens:).first.device_kind).to be_nil
+  end
+
+  it "rejects an invalid device_kind" do
+    screens = [ { mac_address: "aa:bb:cc:dd:ee:ff", ip_address: "192.0.2.10", device_kind: "phone" } ]
+
+    expect {
+      described_class.call(screens:)
+    }.to raise_error(described_class::Invalid)
   end
 
   {
