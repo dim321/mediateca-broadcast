@@ -18,15 +18,13 @@ RSpec.describe "Admin media assets", type: :request do
     expect(response.body).to include("1x1.png")
   end
 
-  it "offers a multi-file upload form with organization and service placement defaults" do
+  it "offers a multi-file upload form with sequential Stimulus uploader" do
     get admin_media_assets_path
 
     expect(response).to have_http_status(:success)
     document = Nokogiri::HTML(response.body)
     form = document.at_css('form[data-controller="clip-upload"]')
     file_input = form.at_css('input[type="file"][name="media_asset[file]"]')
-    content_type = form.at_css('select[name="media_asset[content_type]"]')
-    organization = form.at_css('select[name="media_asset[organization_id]"]')
 
     expect(form["action"]).to eq(admin_media_assets_path)
     expect(form["data-clip-upload-max-files-value"]).to eq("20")
@@ -34,13 +32,23 @@ RSpec.describe "Admin media assets", type: :request do
     expect(form["data-action"]).to include("submit->clip-upload#submit")
     expect(file_input["multiple"]).to eq("multiple")
     expect(file_input["data-clip-upload-target"]).to eq("input")
-    expect(content_type.at_css("option[selected]")["value"]).to eq("service")
-    expect(organization.at_css("option[selected]")["value"]).to eq(operator_org.id.to_s)
     expect(response.body).to include(
       I18n.t("admin.media_assets.upload_multiple_hint"),
       I18n.t("admin.media_assets.upload_progress"),
       I18n.t("admin.media_assets.upload_too_many")
     )
+  end
+
+  it "defaults organization to the operator and placement to service" do
+    get admin_media_assets_path
+
+    document = Nokogiri::HTML(response.body)
+    form = document.at_css('form[data-controller="clip-upload"]')
+    content_type = form.at_css('select[name="media_asset[content_type]"]')
+    organization = form.at_css('select[name="media_asset[organization_id]"]')
+
+    expect(content_type.at_css("option[selected]")["value"]).to eq("service")
+    expect(organization.at_css("option[selected]")["value"]).to eq(operator_org.id.to_s)
   end
 
   it "uploads a single media asset for the selected organization" do
