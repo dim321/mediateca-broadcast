@@ -2,6 +2,8 @@
 
 module Admin
   class MediaAssetsController < Admin::BaseController
+    NETWORK_CONTENT_TYPES = %w[service neutral].freeze
+
     def index
       @q = MediaAsset.ransack(ransack_params)
       @q.sorts = "created_at desc" if @q.sorts.empty?
@@ -12,6 +14,27 @@ module Admin
     def show
       @media_asset = MediaAsset.with_attached_file.with_attached_preview.with_attached_broadcast_file
         .includes(:content_validated_by).find(params[:id])
+    end
+
+    def create
+      @media_asset = MediaAsset.new(media_asset_create_params)
+      @media_asset.uploaded_by = Current.user
+      @media_asset.visibility = default_visibility_for(@media_asset.content_type)
+      @media_asset.file.attach(upload_file) if upload_file.present?
+
+      if @media_asset.save
+        redirect_to admin_media_asset_path(@media_asset), notice: t("admin.media_assets.uploaded"),
+          status: :see_other
+      else
+        redirect_to admin_media_assets_path, alert: @media_asset.errors.full_messages.to_sentence,
+          status: :see_other
+      end
+    rescue StandardError => e
+      raise unless @media_asset&.persisted? && Media::StorageErrors.network?(e)
+
+      ProcessMediaMetadataJob.perform_later(@media_asset.id)
+      redirect_to admin_media_asset_path(@media_asset), notice: t("admin.media_assets.uploaded"),
+        status: :see_other
     end
 
     def mark_content_validation
@@ -74,6 +97,20 @@ module Admin
           :duration_seconds
         ]
       )
+    end
+
+    def media_asset_create_params
+      # permit keeps array `file` out of expect's strict shape; upload_file reads it.
+      params.require(:media_asset).permit(:organization_id, :content_type)
+    end
+
+    def upload_file
+      file = params.dig(:media_asset, :file)
+      file.is_a?(Array) ? file.first : file
+    end
+
+    def default_visibility_for(content_type)
+      NETWORK_CONTENT_TYPES.include?(content_type.to_s) ? :network : :organization
     end
   end
 end

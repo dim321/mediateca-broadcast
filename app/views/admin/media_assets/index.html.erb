@@ -2,6 +2,7 @@
 <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
   <h1 class="text-2xl font-semibold text-gray-900"><%= t("admin.nav.media_assets") %></h1>
 </div>
+<%= render "admin/media_assets/upload_form" %>
 <% if @media_assets.empty? && !admin_ransack_filtered? %>
   <%= render "admin/shared/empty_state", title: t("admin.crud.empty.title"), description: t("admin.crud.empty.description") %>
 <% else %>

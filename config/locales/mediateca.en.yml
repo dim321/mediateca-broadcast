@@ -936,6 +936,15 @@ en:
     media_assets:
       filters:
         any: Any
+      upload_title: Upload files
+      upload_submit: Upload
+      upload_multiple_hint: You can select up to 20 files. Uploads run one at a time.
+      upload_progress: "Uploading %{current} of %{total}…"
+      upload_too_many: You can select at most 20 files.
+      upload_batch_done: "Uploaded files: %{count}."
+      upload_batch_partial: "Uploaded %{succeeded} of %{total}. Failed: %{failed}."
+      upload_batch_failed: Could not upload the files.
+      uploaded: File uploaded.
     organizations:
       index:
         brand: Brand
