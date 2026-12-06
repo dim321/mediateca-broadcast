@@ -47,7 +47,8 @@ module Admin
     private
 
     def clip_file
-      params.dig(:clip, :file)
+      file = params.dig(:clip, :file)
+      file.is_a?(Array) ? file.first : file
     end
 
     def refresh_folder(theme, rotation, notice:, added_item: nil, removed_item: nil)

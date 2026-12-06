@@ -118,6 +118,28 @@ RSpec.describe "Admin service themes", type: :request do
       expect(response.body).to include('value="network"')
     end
 
+    it "offers a multi-file clip upload field with a sequential Stimulus uploader" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
+
+      get admin_service_theme_path(theme)
+
+      expect(response).to have_http_status(:success)
+      document = Nokogiri::HTML(response.body)
+      form = document.at_css(%(form[action="#{admin_service_theme_clips_path(theme)}"]))
+      file_input = form.at_css('input[type="file"][name="clip[file]"]')
+
+      expect(form["data-controller"]).to eq("clip-upload")
+      expect(form["data-clip-upload-max-files-value"]).to eq("20")
+      expect(form["data-action"]).to include("submit->clip-upload#submit")
+      expect(file_input["multiple"]).to eq("multiple")
+      expect(file_input["data-clip-upload-target"]).to eq("input")
+      expect(response.body).to include(
+        I18n.t("admin.service_themes.upload_multiple_hint"),
+        I18n.t("admin.service_themes.upload_progress"),
+        I18n.t("admin.service_themes.upload_too_many")
+      )
+    end
+
     it "uploads a service clip without adding it to the theme folder" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
       video = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
@@ -134,6 +156,19 @@ RSpec.describe "Admin service themes", type: :request do
         visibility: "network",
         organization: operator_org
       )
+    end
+
+    it "keeps the single-file upload contract when several files arrive in one request" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
+      first = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+      second = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+
+      expect {
+        post admin_service_theme_clips_path(theme),
+          params: { role: "welcome", clip: { file: [ first, second ] } }
+      }.to change(MediaAsset, :count).by(1)
+
+      expect(response).to redirect_to(admin_media_asset_path(MediaAsset.last))
     end
 
     it "offers only video clips in a video theme folder" do
