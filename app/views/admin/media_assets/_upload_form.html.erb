@@ -37,6 +37,7 @@
     <div class="min-w-0 flex-1">
       <label for="media_asset_file" class="<%= admin_label_class %>">
         <%= MediaAsset.human_attribute_name(:file) %>
+        <span class="ms-2 font-normal text-xs text-gray-500"><%= t("admin.media_assets.upload_multiple_hint") %></span>
       </label>
       <%= file_field_tag "media_asset[file]",
             id: "media_asset_file",
@@ -48,7 +49,6 @@
               clip_upload_target: "input",
               action: "change->clip-upload#validateSelection"
             } %>
-      <p class="mt-1 text-xs text-gray-500"><%= t("admin.media_assets.upload_multiple_hint") %></p>
       <p class="mt-2 text-sm text-gray-600" data-clip-upload-target="status" hidden aria-live="polite"></p>
     </div>
     <div>
