@@ -9,8 +9,8 @@ RSpec.describe Agent::Screens::Synchronize do
   let(:station) { create(:station, location:, name: "Касса") }
   let(:screens) { [] }
 
-  def discovered(mac_address, ip_address)
-    { mac_address:, ip_address: }
+  def discovered(mac_address, ip_address, **extra)
+    { mac_address:, ip_address:, **extra }
   end
 
   it "updates an existing screen by normalized MAC and preserves its settings" do
@@ -32,6 +32,40 @@ RSpec.describe Agent::Screens::Synchronize do
       ip_address: IPAddr.new("192.168.1.20"),
       network_registered: true
     )
+  end
+
+  it "persists device_kind from discovery on create and update" do
+    existing = create(
+      :screen,
+      station:,
+      mac_address: "aa:bb:cc:dd:ee:01",
+      ip_address: "192.168.1.1",
+      device_kind: nil
+    )
+    screens = [
+      discovered("aa:bb:cc:dd:ee:01", "192.168.1.10", device_kind: "tv"),
+      discovered("aa:bb:cc:dd:ee:02", "192.168.1.20", device_kind: "mediabox")
+    ]
+
+    described_class.call(station:, screens:)
+
+    expect(existing.reload.device_kind).to eq("tv")
+    expect(station.screens.find_by!(mac_address: "aa:bb:cc:dd:ee:02").device_kind).to eq("mediabox")
+  end
+
+  it "does not clear device_kind when discovery omits it" do
+    screen = create(
+      :screen,
+      station:,
+      mac_address: "aa:bb:cc:dd:ee:ff",
+      ip_address: "192.168.1.2",
+      device_kind: "tv"
+    )
+    screens = [ discovered("aa:bb:cc:dd:ee:ff", "192.168.1.20") ]
+
+    described_class.call(station:, screens:)
+
+    expect(screen.reload.device_kind).to eq("tv")
   end
 
   it "unregisters missing screens without clearing their network identity" do
