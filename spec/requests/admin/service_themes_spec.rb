@@ -133,9 +133,11 @@ RSpec.describe "Admin service themes", type: :request do
       expect(form["data-action"]).to include("submit->clip-upload#submit")
       expect(file_input["multiple"]).to eq("multiple")
       expect(file_input["data-clip-upload-target"]).to eq("input")
-      expect(response.body).to include(I18n.t("admin.service_themes.upload_multiple_hint"))
-      expect(response.body).to include(I18n.t("admin.service_themes.upload_progress"))
-      expect(response.body).to include(I18n.t("admin.service_themes.upload_too_many"))
+      expect(response.body).to include(
+        I18n.t("admin.service_themes.upload_multiple_hint"),
+        I18n.t("admin.service_themes.upload_progress"),
+        I18n.t("admin.service_themes.upload_too_many")
+      )
     end
 
     it "uploads a service clip without adding it to the theme folder" do
