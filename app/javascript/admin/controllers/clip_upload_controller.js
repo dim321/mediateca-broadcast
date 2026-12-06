@@ -2,13 +2,14 @@ import { Controller } from "@hotwired/stimulus"
 
 const MEDIA_ASSET_PATH = /\/admin\/media_assets\//
 
-// Sequential multi-file upload for service theme folders.
+// Sequential multi-file upload for admin create endpoints.
 // One selected file keeps the normal Turbo form submit (single-file API + redirect).
 // Several files are posted one-by-one to the same create endpoint.
 export default class extends Controller {
   static targets = [ "input", "status", "submit" ]
   static values = {
     maxFiles: { type: Number, default: 20 },
+    fileParam: { type: String, default: "clip[file]" },
     progress: String,
     tooMany: String,
     batchDone: String,
@@ -121,13 +122,14 @@ export default class extends Controller {
 
   buildFormData(file) {
     const body = new FormData()
+    const fileParam = this.fileParamValue
 
     for (const [ key, value ] of new FormData(this.element).entries()) {
-      if (key === "clip[file]") continue
+      if (key === fileParam) continue
       body.append(key, value)
     }
 
-    body.set("clip[file]", file)
+    body.set(fileParam, file)
     return body
   }
 

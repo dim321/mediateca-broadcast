@@ -18,6 +18,92 @@ RSpec.describe "Admin media assets", type: :request do
     expect(response.body).to include("1x1.png")
   end
 
+  it "offers a multi-file upload form with sequential Stimulus uploader" do
+    get admin_media_assets_path
+
+    expect(response).to have_http_status(:success)
+    document = Nokogiri::HTML(response.body)
+    form = document.at_css('form[data-controller="clip-upload"]')
+    file_input = form.at_css('input[type="file"][name="media_asset[file]"]')
+
+    expect(form["action"]).to eq(admin_media_assets_path)
+    expect(form["data-clip-upload-max-files-value"]).to eq("20")
+    expect(form["data-clip-upload-file-param-value"]).to eq("media_asset[file]")
+    expect(form["data-action"]).to include("submit->clip-upload#submit")
+    expect(file_input["multiple"]).to eq("multiple")
+    expect(file_input["data-clip-upload-target"]).to eq("input")
+    expect(response.body).to include(
+      I18n.t("admin.media_assets.upload_multiple_hint"),
+      I18n.t("admin.media_assets.upload_progress"),
+      I18n.t("admin.media_assets.upload_too_many")
+    )
+  end
+
+  it "defaults organization to the operator and placement to service" do
+    get admin_media_assets_path
+
+    document = Nokogiri::HTML(response.body)
+    form = document.at_css('form[data-controller="clip-upload"]')
+    content_type = form.at_css('select[name="media_asset[content_type]"]')
+    organization = form.at_css('select[name="media_asset[organization_id]"]')
+
+    expect(content_type.at_css("option[selected]")["value"]).to eq("service")
+    expect(organization.at_css("option[selected]")["value"]).to eq(operator_org.id.to_s)
+  end
+
+  it "uploads a single media asset for the selected organization" do
+    video = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+
+    expect {
+      post admin_media_assets_path, params: {
+        media_asset: {
+          organization_id: client_org.id,
+          content_type: "service",
+          file: video
+        }
+      }
+    }.to change(MediaAsset, :count).by(1)
+
+    asset = MediaAsset.last
+    expect(response).to redirect_to(admin_media_asset_path(asset))
+    expect(asset.organization).to eq(client_org)
+    expect(asset.content_type).to eq("service")
+    expect(asset.visibility).to eq("network")
+    expect(asset.uploaded_by).to eq(operator)
+    expect(asset.file).to be_attached
+  end
+
+  it "keeps the single-file upload contract when several files arrive in one request" do
+    first = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+    second = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+
+    expect {
+      post admin_media_assets_path, params: {
+        media_asset: {
+          organization_id: client_org.id,
+          content_type: "service",
+          file: [ first, second ]
+        }
+      }
+    }.to change(MediaAsset, :count).by(1)
+
+    expect(response).to redirect_to(admin_media_asset_path(MediaAsset.last))
+  end
+
+  it "assigns organization visibility for own placement" do
+    image = fixture_file_upload("spec/fixtures/files/1x1.png", "image/png")
+
+    post admin_media_assets_path, params: {
+      media_asset: {
+        organization_id: client_org.id,
+        content_type: "own",
+        file: image
+      }
+    }
+
+    expect(MediaAsset.last.visibility).to eq("organization")
+  end
+
   it "renders a filter for each column" do
     create(:media_asset, :with_png_file, :ready, organization: client_org)
 

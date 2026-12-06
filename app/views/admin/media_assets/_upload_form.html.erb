@@ -1,0 +1,60 @@
+<section class="mb-6 bg-white border border-gray-200 rounded-lg p-6">
+  <h2 class="mb-4 text-lg font-semibold text-gray-900"><%= t("admin.media_assets.upload_title") %></h2>
+  <%= form_with url: admin_media_assets_path,
+        multipart: true,
+        class: "flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end",
+        data: {
+          controller: "clip-upload",
+          clip_upload_max_files_value: 20,
+          clip_upload_file_param_value: "media_asset[file]",
+          clip_upload_progress_value: t("admin.media_assets.upload_progress"),
+          clip_upload_too_many_value: t("admin.media_assets.upload_too_many"),
+          clip_upload_batch_done_value: t("admin.media_assets.upload_batch_done"),
+          clip_upload_batch_partial_value: t("admin.media_assets.upload_batch_partial"),
+          clip_upload_batch_failed_value: t("admin.media_assets.upload_batch_failed"),
+          action: "submit->clip-upload#submit"
+        } do %>
+    <div class="w-full lg:w-64">
+      <label for="media_asset_organization_id" class="<%= admin_label_class %>">
+        <%= Organization.model_name.human %>
+      </label>
+      <%= select_tag "media_asset[organization_id]",
+            options_from_collection_for_select(@organizations, :id, :name, Current.user.organization_id),
+            required: true,
+            id: "media_asset_organization_id",
+            class: admin_select_class %>
+    </div>
+    <div class="w-full lg:w-56">
+      <label for="media_asset_content_type" class="<%= admin_label_class %>">
+        <%= MediaAsset.human_attribute_name(:content_type) %>
+      </label>
+      <%= select_tag "media_asset[content_type]",
+            options_for_select(admin_enum_options(MediaAsset, :content_type), "service"),
+            required: true,
+            id: "media_asset_content_type",
+            class: admin_select_class %>
+    </div>
+    <div class="min-w-0 flex-1">
+      <label for="media_asset_file" class="<%= admin_label_class %>">
+        <%= MediaAsset.human_attribute_name(:file) %>
+      </label>
+      <%= file_field_tag "media_asset[file]",
+            id: "media_asset_file",
+            required: true,
+            multiple: true,
+            accept: MediaAsset::ALLOWED_CONTENT_TYPES.keys.join(","),
+            class: "block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none",
+            data: {
+              clip_upload_target: "input",
+              action: "change->clip-upload#validateSelection"
+            } %>
+      <p class="mt-1 text-xs text-gray-500"><%= t("admin.media_assets.upload_multiple_hint") %></p>
+      <p class="mt-2 text-sm text-gray-600" data-clip-upload-target="status" hidden aria-live="polite"></p>
+    </div>
+    <div>
+      <%= submit_tag t("admin.media_assets.upload_submit"),
+            class: admin_primary_button_class,
+            data: { clip_upload_target: "submit" } %>
+    </div>
+  <% end %>
+</section>
