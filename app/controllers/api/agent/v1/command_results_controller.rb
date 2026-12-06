@@ -55,7 +55,7 @@ module Api
           screens.map do |screen|
             next screen unless parameters_hash?(screen)
 
-            ActionController::Parameters.new(screen).permit(:mac_address, :ip_address).to_h
+            ActionController::Parameters.new(screen).permit(:mac_address, :ip_address, :device_kind).to_h
           end
         end
 

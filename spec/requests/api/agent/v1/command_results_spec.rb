@@ -188,7 +188,7 @@ RSpec.describe "Api::Agent::V1::CommandResults", type: :request do
         command,
         screens: [],
         result: {
-          screens: [ discovered("aa:bb:cc:dd:ee:ff", "192.168.1.10", name: "Injected") ],
+          screens: [ discovered("aa:bb:cc:dd:ee:ff", "192.168.1.10", name: "Injected", device_kind: "mediabox") ],
           extra: "ignored"
         }
       )
@@ -197,7 +197,25 @@ RSpec.describe "Api::Agent::V1::CommandResults", type: :request do
     expect(response).to have_http_status(:ok)
     expect(Agent::Screens::Synchronize).to have_received(:call).with(
       station:,
-      screens: [ { "mac_address" => "aa:bb:cc:dd:ee:ff", "ip_address" => "192.168.1.10" } ]
+      screens: [ {
+        "mac_address" => "aa:bb:cc:dd:ee:ff",
+        "ip_address" => "192.168.1.10",
+        "device_kind" => "mediabox"
+      } ]
+    )
+  end
+
+  it "persists device_kind from fetch_screens into screen inventory" do
+    command = create(:agent_command, :fetch_screens, station:, public_id: "cmd_device_kind")
+
+    post_results([
+      fetch_result(command, screens: [ discovered("aa:bb:cc:dd:ee:ff", "192.168.1.10", device_kind: "tv") ])
+    ])
+
+    expect(response).to have_http_status(:ok)
+    expect(station.screens.sole).to have_attributes(
+      mac_address: "aa:bb:cc:dd:ee:ff",
+      device_kind: "tv"
     )
   end
 

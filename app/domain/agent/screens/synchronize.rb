@@ -41,7 +41,11 @@ module Agent
       def update_existing(pairs, existing_by_mac)
         pairs.each do |pair|
           screen = existing_by_mac[pair.mac_address]
-          screen&.update!(ip_address: pair.ip_address, network_registered: true)
+          next unless screen
+
+          attrs = { ip_address: pair.ip_address, network_registered: true }
+          attrs[:device_kind] = pair.device_kind if pair.device_kind.present?
+          screen.update!(attrs)
         end
       end
 
@@ -54,11 +58,13 @@ module Agent
 
       def create_screen(pair)
         station.screens.reset
-        station.screens.create!(
+        attrs = {
           mac_address: pair.mac_address,
           ip_address: pair.ip_address,
           network_registered: true
-        )
+        }
+        attrs[:device_kind] = pair.device_kind if pair.device_kind.present?
+        station.screens.create!(attrs)
       end
     end
   end
