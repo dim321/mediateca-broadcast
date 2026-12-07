@@ -1,0 +1,55 @@
+#!/bin/sh
+# Replace CORS on the private `media` bucket. Does not change bucket policy or ACL.
+#
+# Run once on the hub (it routes to the LAN address below). Same RustFS answers
+# http://10.11.0.2:9000 for stations. Bucket stays private.
+#
+#   export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+#   bin/rustfs-put-media-cors
+#
+# Optional: RUSTFS_ENDPOINT (default http://192.168.88.252:9000),
+# RUSTFS_BUCKET (default media), AWS_DEFAULT_REGION (default us-east-1).
+#
+# S3 answers browser OPTIONS from AllowedMethods. OPTIONS itself is not an
+# AllowedMethod; a preflight for PUT/GET/HEAD matches this rule.
+#
+# Check from the hub after the command:
+#   curl -sI -X OPTIONS "$RUSTFS_ENDPOINT/media/" \
+#     -H "Origin: https://mediamodus.ru" \
+#     -H "Access-Control-Request-Method: PUT" \
+#     -H "Access-Control-Request-Headers: content-type,content-md5,content-disposition,x-amz-server-side-encryption"
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+endpoint=${RUSTFS_ENDPOINT:-http://192.168.88.252:9000}
+bucket=${RUSTFS_BUCKET:-media}
+region=${AWS_DEFAULT_REGION:-us-east-1}
+config=$root/config/rustfs/cors-media.json
+
+if [ ! -f "$config" ]; then
+  echo "missing $config" >&2
+  exit 1
+fi
+
+if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+  echo "set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY" >&2
+  exit 1
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "docker is required" >&2
+  exit 1
+fi
+
+# when_required: aws-cli default CRC32 checksums break this RustFS, same as storage.yml.
+docker run --rm --network host --entrypoint /bin/sh \
+  -e AWS_ACCESS_KEY_ID \
+  -e AWS_SECRET_ACCESS_KEY \
+  -e AWS_DEFAULT_REGION="$region" \
+  -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
+  -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
+  -e "RUSTFS_ENDPOINT=$endpoint" \
+  -e "RUSTFS_BUCKET=$bucket" \
+  -v "$config:/cors.json:ro" \
+  amazon/aws-cli:2.32.7 \
+  -c 'aws s3api put-bucket-cors --endpoint-url "$RUSTFS_ENDPOINT" --region "$AWS_DEFAULT_REGION" --bucket "$RUSTFS_BUCKET" --cors-configuration file:///cors.json && aws s3api get-bucket-cors --endpoint-url "$RUSTFS_ENDPOINT" --region "$AWS_DEFAULT_REGION" --bucket "$RUSTFS_BUCKET"'
