@@ -48,8 +48,8 @@ RSpec.describe "mediamodus public S3 proxy" do # rubocop:disable RSpec/DescribeC
 
   it "allows cabinet browser CORS on the private media bucket only" do
     expect(cors.fetch("CORSRules").size).to eq(1)
-    expect(rule.fetch("AllowedOrigins")).to eq(["https://mediamodus.ru"])
-    expect(rule.fetch("AllowedMethods")).to eq(%w[GET PUT HEAD])
+    expect(rule.fetch("AllowedOrigins")).to eq([ "https://mediamodus.ru" ])
+    expect(rule.fetch("AllowedMethods")).to eq([ "GET", "PUT", "HEAD" ])
     expect(rule.fetch("AllowedHeaders")).to include("Content-Type", "Content-MD5", "Content-Disposition", "x-amz-*")
     expect(rule.fetch("ExposeHeaders")).to include("ETag")
     expect(cors_script).to include("put-bucket-cors")
