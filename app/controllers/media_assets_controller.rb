@@ -14,7 +14,7 @@ class MediaAssetsController < ApplicationController
     @media_asset = MediaAsset.new(media_asset_create_params)
     @media_asset.organization = Current.user.organization
     @media_asset.uploaded_by = Current.user
-    @media_asset.file.attach(media_asset_params[:file]) if media_asset_params[:file].present?
+    attach_media_file
 
     authorize @media_asset
 
@@ -70,6 +70,19 @@ class MediaAssetsController < ApplicationController
 
   def media_asset_params
     params.fetch(:media_asset, {}).permit(:file, :content_type, :visibility)
+  end
+
+  # Multipart sends an uploaded file. Direct upload sends the blob signed id
+  # after the browser PUT the bytes to storage.
+  def attach_media_file
+    file = media_asset_params[:file]
+    return if file.blank?
+
+    @media_asset.file.attach(file)
+  rescue ActiveSupport::MessageVerifier::InvalidSignature,
+         ActiveRecord::RecordNotFound,
+         ActiveStorage::FileNotFoundError
+    Rails.logger.info("Rejected media asset upload with an unusable blob signed id")
   end
 
   def media_asset_create_params

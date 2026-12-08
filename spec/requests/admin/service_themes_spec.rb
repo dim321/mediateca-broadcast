@@ -139,6 +139,19 @@ RSpec.describe "Admin service themes", type: :request do
       )
     end
 
+    it "points the clip file field at direct upload" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
+
+      get admin_service_theme_path(theme)
+
+      document = Nokogiri::HTML(response.body)
+      form = document.at_css(%(form[action="#{admin_service_theme_clips_path(theme)}"]))
+      file_input = form.at_css('input[type="file"][name="clip[file]"]')
+
+      expect(file_input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
+      expect(response.body).to include("@rails/activestorage")
+    end
+
     it "places the multi-file upload hint beside the file label" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
 
@@ -152,6 +165,18 @@ RSpec.describe "Admin service themes", type: :request do
 
       expect(file_label.text).to include(hint)
       expect(file_input.next_element&.text).not_to include(hint)
+    end
+
+    def direct_upload_blob(filename:, byte_size:, content_type:, body: nil)
+      payload = body || File.binread(Rails.root.join("spec/fixtures/files/clip.mp4"))
+      blob = ActiveStorage::Blob.create_before_direct_upload!(
+        filename: filename,
+        byte_size: byte_size,
+        checksum: Digest::MD5.base64digest(payload),
+        content_type: content_type
+      )
+      blob.upload_without_unfurling(StringIO.new(payload))
+      blob
     end
 
     it "uploads a service clip without adding it to the theme folder" do
@@ -170,6 +195,83 @@ RSpec.describe "Admin service themes", type: :request do
         visibility: "network",
         organization: operator_org
       )
+    end
+
+    it "creates a service clip from an already uploaded blob" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
+      video = File.binread(Rails.root.join("spec/fixtures/files/clip.mp4"))
+      blob = direct_upload_blob(filename: "clip.mp4", byte_size: video.bytesize, content_type: "video/mp4", body: video)
+
+      expect {
+        post admin_service_theme_clips_path(theme), params: { role: "welcome", clip: { file: blob.signed_id } }
+      }.to change(MediaAsset, :count).by(1)
+        .and not_change(ActiveStorage::Blob, :count)
+        .and not_change { theme.welcome_rotation.rotation_items.count }
+
+      asset = MediaAsset.last
+      expect(response).to redirect_to(admin_media_asset_path(asset))
+      expect(asset.file.blob).to eq(blob)
+      expect(asset).to have_attributes(
+        content_type: "service",
+        visibility: "network",
+        organization: operator_org,
+        content_kind: "video"
+      )
+    end
+
+    it "rejects a direct-uploaded blob over the size limit" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
+      blob = direct_upload_blob(
+        filename: "huge.mp4",
+        byte_size: MediaAsset::MAX_FILE_SIZE + 1,
+        content_type: "video/mp4"
+      )
+
+      expect {
+        post admin_service_theme_clips_path(theme), params: { role: "welcome", clip: { file: blob.signed_id } }
+      }.not_to change(MediaAsset, :count)
+
+      expect(response).to redirect_to(admin_service_theme_path(theme))
+      expect(flash[:alert]).to include(
+        I18n.t("activerecord.errors.models.media_asset.attributes.file.too_large", max_size: MediaAsset::MAX_FILE_SIZE)
+      )
+    end
+
+    it "rejects a direct-uploaded blob with an unsupported content type" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
+      body = "note"
+      blob = direct_upload_blob(filename: "notes.txt", byte_size: body.bytesize, content_type: "text/plain", body: body)
+
+      expect {
+        post admin_service_theme_clips_path(theme), params: { role: "welcome", clip: { file: blob.signed_id } }
+      }.not_to change(MediaAsset, :count)
+
+      expect(response).to redirect_to(admin_service_theme_path(theme))
+      expect(flash[:alert]).to include(I18n.t("activerecord.errors.models.media_asset.attributes.file.unsupported_type"))
+    end
+
+    it "rejects a direct-uploaded blob of the other medium" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
+      audio = File.binread(Rails.root.join("spec/fixtures/files/clip.mp3"))
+      blob = direct_upload_blob(filename: "clip.mp3", byte_size: audio.bytesize, content_type: "audio/mpeg", body: audio)
+
+      expect {
+        post admin_service_theme_clips_path(theme), params: { role: "welcome", clip: { file: blob.signed_id } }
+      }.not_to change(MediaAsset, :count)
+
+      expect(response).to redirect_to(admin_service_theme_path(theme))
+      expect(flash[:alert]).to include(I18n.t("activerecord.errors.models.media_asset.attributes.file.wrong_medium"))
+    end
+
+    it "rejects an unusable blob signed id" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
+
+      expect {
+        post admin_service_theme_clips_path(theme), params: { role: "welcome", clip: { file: "not-a-signed-id" } }
+      }.not_to change(MediaAsset, :count)
+
+      expect(response).to redirect_to(admin_service_theme_path(theme))
+      expect(flash[:alert]).to include(I18n.t("activerecord.errors.models.media_asset.attributes.file.blank"))
     end
 
     it "keeps the single-file upload contract when several files arrive in one request" do

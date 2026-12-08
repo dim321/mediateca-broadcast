@@ -11,13 +11,21 @@ RSpec.describe "config/storage.yml" do # rubocop:disable RSpec/DescribeClass
   end
 
   around do |example|
-    keys = %w[AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION AWS_S3_BUCKET AWS_ENDPOINT_URL_S3]
+    keys = %w[
+      AWS_ACCESS_KEY_ID
+      AWS_SECRET_ACCESS_KEY
+      AWS_REGION
+      AWS_S3_BUCKET
+      AWS_ENDPOINT_URL_S3
+      AWS_PUBLIC_ENDPOINT_URL_S3
+    ]
     originals = keys.index_with { |key| ENV[key] }
     ENV["AWS_ACCESS_KEY_ID"] = "test-access-key"
     ENV["AWS_SECRET_ACCESS_KEY"] = "test-secret-key"
     ENV["AWS_REGION"] = "ru-central-1"
     ENV["AWS_S3_BUCKET"] = "media"
     ENV["AWS_ENDPOINT_URL_S3"] = "http://192.168.1.14:9010"
+    ENV.delete("AWS_PUBLIC_ENDPOINT_URL_S3")
     example.run
   ensure
     originals.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
@@ -36,7 +44,27 @@ RSpec.describe "config/storage.yml" do # rubocop:disable RSpec/DescribeClass
       "response_checksum_validation" => "when_required"
     )
     expect(rustfs["endpoint"]).to eq("http://192.168.1.14:9010")
+    expect(rustfs).not_to have_key("public_endpoint")
     expect(rustfs.dig("upload", "server_side_encryption")).to eq("AES256")
+  end
+
+  it "exposes public_endpoint from AWS_PUBLIC_ENDPOINT_URL_S3 and keeps endpoint" do
+    ENV["AWS_ENDPOINT_URL_S3"] = "http://192.168.88.252:9000"
+    ENV["AWS_PUBLIC_ENDPOINT_URL_S3"] = "https://s3.mediamodus.ru"
+
+    rustfs = services.fetch("rustfs")
+
+    expect(rustfs["endpoint"]).to eq("http://192.168.88.252:9000")
+    expect(rustfs["public_endpoint"]).to eq("https://s3.mediamodus.ru")
+    expect(services.fetch("backups")["endpoint"]).to eq("http://192.168.88.252:9000")
+    expect(services.fetch("backups")).not_to have_key("public_endpoint")
+  end
+
+  it "omits public_endpoint when AWS_PUBLIC_ENDPOINT_URL_S3 is blank" do
+    ENV["AWS_PUBLIC_ENDPOINT_URL_S3"] = "  "
+
+    expect(services.fetch("rustfs")).not_to have_key("public_endpoint")
+    expect(services.fetch("rustfs")["endpoint"]).to eq("http://192.168.1.14:9010")
   end
 
   it "configures backups as a private path-style S3 service with SSE-S3" do
