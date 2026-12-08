@@ -948,7 +948,7 @@ ru:
         any: Все
       upload_title: Загрузка файлов
       upload_submit: Загрузить
-      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка идёт по одному.
+      upload_multiple_hint: Можно выбрать до 20 файлов.
       upload_progress: "Загрузка %{current} из %{total}…"
       upload_too_many: Можно выбрать не больше 20 файлов.
       upload_batch_done: "Загружено файлов: %{count}."
@@ -1119,7 +1119,7 @@ ru:
       updated: Тематика обновлена.
       upload: Файл
       upload_submit: Загрузить
-      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка идёт по одному.
+      upload_multiple_hint: Можно выбрать до 20 файлов.
       upload_progress: "Загрузка %{current} из %{total}…"
       upload_too_many: Можно выбрать не больше 20 файлов.
       upload_batch_done: "Загружено файлов: %{count}."
