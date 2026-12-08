@@ -209,9 +209,10 @@ accessories:
   #   bin/deploy accessory boot s3-proxy -d mediamodus
   # Повторно после правки конфига: accessory reboot s3-proxy -d mediamodus
   #
-  # CORS бакета media (бакет остаётся private) — один раз на хабе:
+  # CORS бакета media (бакет остаётся private). Один раз в оболочке
+  # приложения (`bin/deploy shell`); ключи и AWS_ENDPOINT_URL_S3 уже там,
+  # не в git:
   #   bin/rustfs-put-media-cors
-  # Ключи AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY в окружении, не в git.
   s3-proxy:
     image: nginx:1.27-alpine
     host: 95.170.176.130
