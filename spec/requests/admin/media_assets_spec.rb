@@ -31,8 +31,9 @@ RSpec.describe "Admin media assets", type: :request do
     expect(form["data-action"]).to include("submit->clip-upload#submit")
     expect(file_input["multiple"]).to eq("multiple")
     expect(file_input["data-clip-upload-target"]).to eq("input")
-    expect(file_input["data-direct-upload-url"]).to be_nil
+    expect(file_input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
     expect(response.body).to include(
+      "@rails/activestorage",
       I18n.t("admin.media_assets.upload_progress"),
       I18n.t("admin.media_assets.upload_too_many")
     )
@@ -63,6 +64,18 @@ RSpec.describe "Admin media assets", type: :request do
     expect(organization.at_css("option[selected]")["value"]).to eq(operator_org.id.to_s)
   end
 
+  def direct_upload_blob(filename:, byte_size:, content_type:, body: nil)
+    payload = body || File.binread(Rails.root.join("spec/fixtures/files/clip.mp4"))
+    blob = ActiveStorage::Blob.create_before_direct_upload!(
+      filename: filename,
+      byte_size: byte_size,
+      checksum: Digest::MD5.base64digest(payload),
+      content_type: content_type
+    )
+    blob.upload_without_unfurling(StringIO.new(payload))
+    blob
+  end
+
   it "uploads a single media asset for the selected organization" do
     video = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
 
@@ -83,6 +96,90 @@ RSpec.describe "Admin media assets", type: :request do
     expect(asset.visibility).to eq("network")
     expect(asset.uploaded_by).to eq(operator)
     expect(asset.file).to be_attached
+  end
+
+  it "creates an asset from an already uploaded blob" do
+    video = File.binread(Rails.root.join("spec/fixtures/files/clip.mp4"))
+    blob = direct_upload_blob(filename: "clip.mp4", byte_size: video.bytesize, content_type: "video/mp4", body: video)
+
+    expect {
+      post admin_media_assets_path, params: {
+        media_asset: {
+          organization_id: client_org.id,
+          content_type: "service",
+          file: blob.signed_id
+        }
+      }
+    }.to change(MediaAsset, :count).by(1).and not_change(ActiveStorage::Blob, :count)
+
+    asset = MediaAsset.last
+    expect(response).to redirect_to(admin_media_asset_path(asset))
+    expect(asset.file.blob).to eq(blob)
+    expect(asset).to have_attributes(
+      organization: client_org,
+      content_type: "service",
+      visibility: "network",
+      uploaded_by: operator,
+      content_kind: "video"
+    )
+  end
+
+  it "rejects a direct-uploaded blob over the size limit" do
+    blob = direct_upload_blob(
+      filename: "huge.mp4",
+      byte_size: MediaAsset::MAX_FILE_SIZE + 1,
+      content_type: "video/mp4"
+    )
+
+    expect {
+      post admin_media_assets_path, params: {
+        media_asset: {
+          organization_id: client_org.id,
+          content_type: "service",
+          file: blob.signed_id
+        }
+      }
+    }.not_to change(MediaAsset, :count)
+
+    expect(response).to redirect_to(admin_media_assets_path)
+    expect(flash[:alert]).to include(
+      I18n.t("activerecord.errors.models.media_asset.attributes.file.too_large")
+    )
+  end
+
+  it "rejects a direct-uploaded blob with an unsupported content type" do
+    body = "note"
+    blob = direct_upload_blob(filename: "notes.txt", byte_size: body.bytesize, content_type: "text/plain", body: body)
+
+    expect {
+      post admin_media_assets_path, params: {
+        media_asset: {
+          organization_id: client_org.id,
+          content_type: "own",
+          file: blob.signed_id
+        }
+      }
+    }.not_to change(MediaAsset, :count)
+
+    expect(response).to redirect_to(admin_media_assets_path)
+    expect(flash[:alert]).to include(
+      I18n.t("activerecord.errors.models.media_asset.attributes.file.unsupported_type")
+    )
+  end
+
+  it "rejects an unusable blob signed id" do
+    expect {
+      post admin_media_assets_path, params: {
+        media_asset: {
+          organization_id: client_org.id,
+          content_type: "service",
+          file: "not-a-signed-id"
+        }
+      }
+    }.not_to change(MediaAsset, :count)
+
+    expect(response).to redirect_to(admin_media_assets_path)
+    expect(flash[:alert]).to include(I18n.t("activerecord.errors.models.media_asset.attributes.file.blank"))
   end
 
   it "keeps the single-file upload contract when several files arrive in one request" do

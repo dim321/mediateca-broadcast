@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Cabinet clips and admin service-theme clips request presigned PUTs here.
+# Cabinet clips, admin service-theme clips, and the admin media library
+# request presigned PUTs here.
 # Callers who cannot create a media asset, and files the library would reject,
 # do not get one.
 module MediaAssetDirectUpload
