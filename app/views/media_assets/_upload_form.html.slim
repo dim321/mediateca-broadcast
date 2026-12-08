@@ -1,14 +1,17 @@
-= form_with model: media_asset, url: media_assets_path, multipart: true, id: "media_asset_upload_form", class: "flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" do |f|
-  .flex.min-w-0.flex-1.items-center.gap-3 data-controller="file-picker"
-    = f.file_field :file, direct_upload: true, accept: "video/mp4,video/webm,video/mpeg,.mpg,.mpeg,image/*,audio/*,.pdf,.ppt,.pptx", id: "media_asset_file_input", class: "sr-only", data: { file_picker_target: "input", action: "change->file-picker#sync direct-upload:progress->file-picker#progress direct-upload:error->file-picker#uploadFailed" }
-    label.btn.btn-outline.shrink-0.cursor-pointer for="media_asset_file_input"
-      = t("media_assets.index.choose_file_button")
-    span.min-w-0.flex-1.truncate.text-sm.text-base-content/60 data-file-picker-target="name" title=""
-      = t("media_assets.index.no_file_selected")
+= form_with model: media_asset, url: media_assets_path, multipart: true, id: "media_asset_upload_form", class: "flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end", data: { controller: "clip-upload", clip_upload_max_files_value: 20, clip_upload_file_param_value: "media_asset[file]", clip_upload_surface_value: "cabinet", clip_upload_progress_value: t("media_assets.index.upload_progress"), clip_upload_too_many_value: t("media_assets.index.upload_too_many"), clip_upload_batch_done_value: t("media_assets.index.upload_batch_done"), clip_upload_batch_partial_value: t("media_assets.index.upload_batch_partial"), clip_upload_batch_failed_value: t("media_assets.index.upload_batch_failed"), action: "submit->clip-upload#submit" } do |f|
+  .flex.min-w-0.flex-1.flex-col.gap-1 data-controller="file-picker"
+    .flex.min-w-0.items-center.gap-3
+      = f.file_field :file, direct_upload: true, multiple: true, include_hidden: false, name: "media_asset[file]", accept: "video/mp4,video/webm,video/mpeg,.mpg,.mpeg,image/*,audio/*,.pdf,.ppt,.pptx", id: "media_asset_file_input", class: "sr-only", data: { file_picker_target: "input", clip_upload_target: "input", action: "change->file-picker#sync change->clip-upload#validateSelection direct-upload:progress->file-picker#progress direct-upload:error->file-picker#uploadFailed" }
+      label.btn.btn-outline.shrink-0.cursor-pointer for="media_asset_file_input"
+        = t("media_assets.index.choose_file_button")
+      span.min-w-0.flex-1.truncate.text-sm.text-base-content/60 data-file-picker-target="name" title=""
+        = t("media_assets.index.no_file_selected")
+    p.text-xs.text-base-content/60 = t("media_assets.index.upload_multiple_hint")
   label.floating-label.w-full.lg:w-48
     = f.select :content_type, MediaAsset.cabinet_content_types.map { |k| [t("media_assets.index.content_types.#{k}"), k] }, { include_blank: t("media_assets.index.content_type_blank") }, class: "select select-bordered w-full", required: true
     span = t("media_assets.index.content_type_label")
   label.floating-label.w-full.lg:w-56
     = f.select :visibility, MediaAsset.visibilities.keys.map { |k| [t("media_assets.index.visibilities.#{k}"), k] }, { include_blank: t("media_assets.index.visibility_blank") }, class: "select select-bordered w-full", required: true
     span = t("media_assets.index.visibility_label")
-  = f.submit t("media_assets.index.upload_submit"), class: "btn btn-primary shrink-0"
+  = f.submit t("media_assets.index.upload_submit"), class: "btn btn-primary shrink-0", data: { clip_upload_target: "submit" }
+  p.w-full.text-sm data-clip-upload-target="status" hidden="hidden" aria-live="polite"

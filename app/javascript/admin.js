@@ -2,7 +2,7 @@ import "@hotwired/turbo-rails"
 import * as ActiveStorage from "@rails/activestorage"
 import { Application } from "@hotwired/stimulus"
 import { eagerLoadControllersFrom } from "@hotwired/stimulus-loading"
-import { installClipUploadDirectUploadGate } from "admin/controllers/clip_upload_controller"
+import ClipUploadController, { installClipUploadDirectUploadGate } from "controllers/clip_upload_controller"
 import OrderGridController from "controllers/order_grid_controller"
 import OrderGridDateController from "controllers/order_grid_date_controller"
 import OrderMediaAssetsController from "controllers/order_media_assets_controller"
@@ -20,6 +20,7 @@ application.debug = false
 window.Stimulus = application
 
 eagerLoadControllersFrom("admin/controllers", application)
+application.register("clip-upload", ClipUploadController)
 application.register("order-grid", OrderGridController)
 application.register("order-grid-date", OrderGridDateController)
 application.register("order-media-assets", OrderMediaAssetsController)
