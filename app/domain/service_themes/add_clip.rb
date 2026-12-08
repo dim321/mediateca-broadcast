@@ -45,7 +45,19 @@ module ServiceThemes
         uploaded_by: uploaded_by,
         content_type: ServiceTheme.content_type_for_role(role) || :service,
         visibility: :network
-      ).tap { |asset| asset.file.attach(file) if file.present? }
+      ).tap { |asset| attach_file(asset) }
+    end
+
+    # Multipart sends an uploaded file. Direct upload sends the blob signed id
+    # after the browser PUT the bytes to storage.
+    def attach_file(asset)
+      return if file.blank?
+
+      asset.file.attach(file)
+    rescue ActiveSupport::MessageVerifier::InvalidSignature,
+           ActiveRecord::RecordNotFound,
+           ActiveStorage::FileNotFoundError
+      Rails.logger.info("Rejected service theme clip with an unusable blob signed id")
     end
   end
 end

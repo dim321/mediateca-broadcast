@@ -43,6 +43,7 @@
             id: "media_asset_file",
             required: true,
             multiple: true,
+            direct_upload: true,
             accept: MediaAsset::ALLOWED_CONTENT_TYPES.keys.join(","),
             class: "block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none",
             data: {

@@ -20,7 +20,7 @@ module Admin
       @media_asset = MediaAsset.new(media_asset_create_params)
       @media_asset.uploaded_by = Current.user
       @media_asset.visibility = default_visibility_for(@media_asset.content_type)
-      @media_asset.file.attach(upload_file) if upload_file.present?
+      attach_upload_file
 
       if @media_asset.save
         redirect_to admin_media_asset_path(@media_asset), notice: t("admin.media_assets.uploaded"),
@@ -107,6 +107,19 @@ module Admin
     def upload_file
       file = params.dig(:media_asset, :file)
       file.is_a?(Array) ? file.first : file
+    end
+
+    # Multipart sends an uploaded file. Direct upload sends the blob signed id
+    # after the browser PUT the bytes to storage.
+    def attach_upload_file
+      file = upload_file
+      return if file.blank?
+
+      @media_asset.file.attach(file)
+    rescue ActiveSupport::MessageVerifier::InvalidSignature,
+           ActiveRecord::RecordNotFound,
+           ActiveStorage::FileNotFoundError
+      Rails.logger.info("Rejected admin media asset upload with an unusable blob signed id")
     end
 
     def default_visibility_for(content_type)

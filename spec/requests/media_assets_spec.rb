@@ -95,6 +95,18 @@ RSpec.describe "MediaAssets", type: :request do
       allow(ProcessMediaMetadataJob).to receive(:perform_later)
     end
 
+    def direct_upload_blob(filename:, byte_size:, content_type:, body: nil)
+      payload = body || File.binread(Rails.root.join("spec/fixtures/files/1x1.png"))
+      blob = ActiveStorage::Blob.create_before_direct_upload!(
+        filename: filename,
+        byte_size: byte_size,
+        checksum: Digest::MD5.base64digest(payload),
+        content_type: content_type
+      )
+      blob.upload_without_unfurling(StringIO.new(payload))
+      blob
+    end
+
     it "rejects unsupported files" do
       expect do
         post media_assets_path, params: {
@@ -141,6 +153,86 @@ RSpec.describe "MediaAssets", type: :request do
 
       expect(response).to redirect_to(media_assets_path)
       expect(ProcessMediaMetadataJob).to have_received(:perform_later).with(MediaAsset.last.id)
+    end
+
+    it "points the file field at direct upload" do
+      get media_assets_path
+
+      input = Nokogiri::HTML(response.body).at_css("#media_asset_file_input")
+
+      expect(input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
+      expect(response.body).to include("@rails/activestorage")
+    end
+
+    it "creates an asset from an already uploaded blob" do
+      png = File.binread(Rails.root.join("spec/fixtures/files/1x1.png"))
+      blob = direct_upload_blob(filename: "clip.png", byte_size: png.bytesize, content_type: "image/png", body: png)
+
+      expect do
+        post media_assets_path, params: {
+          media_asset: {
+            file: blob.signed_id,
+            content_type: "own",
+            visibility: "organization"
+          }
+        }
+      end.to change(MediaAsset, :count).by(1).and not_change(ActiveStorage::Blob, :count)
+
+      asset = MediaAsset.last
+      expect(response).to redirect_to(media_assets_path)
+      expect(asset.file.blob).to eq(blob)
+      expect(asset).to have_attributes(content_type: "own", visibility: "organization", content_kind: "image")
+    end
+
+    it "rejects a direct-uploaded blob over the size limit" do
+      blob = direct_upload_blob(
+        filename: "huge.mp4",
+        byte_size: MediaAsset::MAX_FILE_SIZE + 1,
+        content_type: "video/mp4"
+      )
+
+      expect do
+        post media_assets_path, params: {
+          media_asset: {
+            file: blob.signed_id,
+            content_type: "own",
+            visibility: "organization"
+          }
+        }
+      end.not_to change(MediaAsset, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "rejects a direct-uploaded blob with an unsupported content type" do
+      body = "note"
+      blob = direct_upload_blob(filename: "notes.txt", byte_size: body.bytesize, content_type: "text/plain", body: body)
+
+      expect do
+        post media_assets_path, params: {
+          media_asset: {
+            file: blob.signed_id,
+            content_type: "own",
+            visibility: "organization"
+          }
+        }
+      end.not_to change(MediaAsset, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "rejects an unusable blob signed id" do
+      expect do
+        post media_assets_path, params: {
+          media_asset: {
+            file: "not-a-signed-id",
+            content_type: "own",
+            visibility: "organization"
+          }
+        }
+      end.not_to change(MediaAsset, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "creates an asset for a valid upload" do
