@@ -94,8 +94,18 @@ RSpec.describe ActiveStorage::Service::S3Service do
     service = ActiveStorage::Service::Configurator.build(:rustfs, configs)
     uri = URI.parse(service_url(service))
 
+    direct_uri = URI.parse(service.url_for_direct_upload(
+      "clips/a.mp4",
+      expires_in: 60,
+      content_type: "video/mp4",
+      content_length: 12,
+      checksum: "checksum"
+    ))
+
     expect(uri.host).to eq("s3.mediamodus.ru")
     expect(uri.path).to start_with("/media/")
+    expect(direct_uri.host).to eq("s3.mediamodus.ru")
+    expect(direct_uri.query.downcase).to include("x-amz-server-side-encryption=aes256")
     expect(client_endpoint(service)).to include("192.168.88.252:9000")
   ensure
     originals.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }

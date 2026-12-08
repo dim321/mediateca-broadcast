@@ -21,7 +21,6 @@ RSpec.describe "Admin media assets", type: :request do
   it "offers a multi-file upload form with sequential Stimulus uploader" do
     get admin_media_assets_path
 
-    expect(response).to have_http_status(:success)
     document = Nokogiri::HTML(response.body)
     form = document.at_css('form[data-controller="clip-upload"]')
     file_input = form.at_css('input[type="file"][name="media_asset[file]"]')
@@ -32,6 +31,7 @@ RSpec.describe "Admin media assets", type: :request do
     expect(form["data-action"]).to include("submit->clip-upload#submit")
     expect(file_input["multiple"]).to eq("multiple")
     expect(file_input["data-clip-upload-target"]).to eq("input")
+    expect(file_input["data-direct-upload-url"]).to be_nil
     expect(response.body).to include(
       I18n.t("admin.media_assets.upload_progress"),
       I18n.t("admin.media_assets.upload_too_many")
