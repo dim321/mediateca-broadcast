@@ -118,7 +118,7 @@ RSpec.describe "Admin service themes", type: :request do
       expect(response.body).to include('value="network"')
     end
 
-    it "offers a multi-file clip upload field with a sequential Stimulus uploader" do
+    it "offers a multi-file clip upload field that starts direct uploads together" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
 
       get admin_service_theme_path(theme)

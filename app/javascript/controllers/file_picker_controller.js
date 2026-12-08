@@ -8,13 +8,14 @@ export default class extends Controller {
   }
 
   sync() {
-    const file = this.inputTarget.files[0]
-    if (file) {
-      this.#showName(file.name)
-    } else {
+    const files = Array.from(this.inputTarget.files || [])
+    if (files.length === 0) {
       this.nameTarget.textContent = this.defaultNameText
       this.nameTarget.title = ""
+      return
     }
+
+    this.#showName(files.map(file => file.name).join(", "))
   }
 
   progress(event) {

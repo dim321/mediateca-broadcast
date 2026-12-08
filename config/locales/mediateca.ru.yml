@@ -214,8 +214,14 @@ ru:
     index:
       title: Медиатека
       upload_heading: Загрузка
-      choose_file_button: Выбрать файл…
-      no_file_selected: Файл не выбран
+      choose_file_button: Выбрать файлы…
+      no_file_selected: Файлы не выбраны
+      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу и идёт одновременно.
+      upload_progress: "Загрузка %{current} из %{total}…"
+      upload_too_many: Можно выбрать не больше 20 файлов.
+      upload_batch_done: "Загружено файлов: %{count}."
+      upload_batch_partial: "Загружено %{succeeded} из %{total}. Ошибки: %{failed}."
+      upload_batch_failed: Не удалось загрузить файлы.
       upload_submit: Загрузить
       content_type_label: Тип контента
       content_type_blank: Выберите тип контента…
@@ -948,7 +954,7 @@ ru:
         any: Все
       upload_title: Загрузка файлов
       upload_submit: Загрузить
-      upload_multiple_hint: Можно выбрать до 20 файлов.
+      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу и идёт одновременно.
       upload_progress: "Загрузка %{current} из %{total}…"
       upload_too_many: Можно выбрать не больше 20 файлов.
       upload_batch_done: "Загружено файлов: %{count}."
@@ -1119,7 +1125,7 @@ ru:
       updated: Тематика обновлена.
       upload: Файл
       upload_submit: Загрузить
-      upload_multiple_hint: Можно выбрать до 20 файлов.
+      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу и идёт одновременно.
       upload_progress: "Загрузка %{current} из %{total}…"
       upload_too_many: Можно выбрать не больше 20 файлов.
       upload_batch_done: "Загружено файлов: %{count}."

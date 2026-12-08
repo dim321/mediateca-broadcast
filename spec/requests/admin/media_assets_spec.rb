@@ -18,7 +18,7 @@ RSpec.describe "Admin media assets", type: :request do
     expect(response.body).to include("1x1.png")
   end
 
-  it "offers a multi-file upload form with sequential Stimulus uploader" do
+  it "offers a multi-file upload form that starts direct uploads together" do
     get admin_media_assets_path
 
     document = Nokogiri::HTML(response.body)
