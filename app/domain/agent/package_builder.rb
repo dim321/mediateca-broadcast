@@ -99,18 +99,14 @@ module Agent
         display_duration_seconds: rotation_item.display_duration_seconds,
         media: {
           id: media_asset.id,
-          url: signed_blob_path(attachment),
+          url: media_url(attachment),
           mime_type: attachment.blob.content_type
         }
       }
     end
 
-    def signed_blob_path(attachment)
-      Rails.application.routes.url_helpers.rails_blob_path(
-        attachment,
-        disposition: "inline",
-        only_path: true
-      )
+    def media_url(attachment)
+      BroadcastMediaUrl.call(attachment, station:)
     end
 
     def screen_map(package_items)

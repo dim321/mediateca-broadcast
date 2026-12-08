@@ -3,6 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Admin media assets", type: :request do
+  include StationS3Helpers
   let(:operator_org) { create(:organization, :operator) }
   let(:operator) { create(:user, :manager, organization: operator_org) }
   let(:client_org) { create(:organization) }
@@ -292,6 +293,17 @@ RSpec.describe "Admin media assets", type: :request do
 
     expect(response.body).to include('data-controller="media-asset-player"')
     expect(response.body).to include("source.ts")
+  end
+
+  it "keeps the preview on a Rails blob path when station signing is configured" do
+    media_asset = create(:media_asset, :ready, :with_png_file, organization: client_org)
+    stub_blob_service(build_station_s3_service)
+
+    get admin_media_asset_path(media_asset)
+
+    expect(response.body).to include("/rails/active_storage/")
+    expect(response.body).not_to include("10.11.0.2")
+    expect(response.body).not_to include("s3.mediamodus.ru")
   end
 
   it "lets an operator traffic manager mark a client asset" do

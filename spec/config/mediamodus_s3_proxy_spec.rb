@@ -11,6 +11,13 @@ RSpec.describe "mediamodus public S3 proxy" do # rubocop:disable RSpec/DescribeC
   let(:cors_apply) { Rails.root.join("lib/rustfs/put_media_cors.rb").read }
   let(:rule) { cors.fetch("CORSRules").fetch(0) }
 
+  it "signs station package URLs only from the mediamodus destination" do
+    expect(deploy.dig("env", "clear", "AWS_STATION_ENDPOINT_URL_S3")).to eq("http://10.11.0.2:9000")
+    expect(deploy.dig("env", "clear", "AWS_ENDPOINT_URL_S3")).to eq("http://192.168.88.252:9000")
+    expect(deploy.dig("env", "clear", "AWS_PUBLIC_ENDPOINT_URL_S3")).to eq("https://s3.mediamodus.ru")
+    expect(Rails.root.join("config/deploy.yml").read).not_to include("AWS_STATION_ENDPOINT_URL_S3")
+  end
+
   it "keeps the Rails host on mediamodus.ru and the Hub S3 endpoint on the LAN" do
     expect(deploy.dig("proxy", "host")).to eq("mediamodus.ru")
     expect(deploy.dig("proxy", "ssl")).to be(true)
