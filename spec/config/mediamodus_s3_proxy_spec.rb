@@ -8,6 +8,7 @@ RSpec.describe "mediamodus public S3 proxy" do # rubocop:disable RSpec/DescribeC
   let(:nginx_text) { Rails.root.join("config/s3-proxy/nginx.conf").read }
   let(:cors) { JSON.parse(Rails.root.join("config/rustfs/cors-media.json").read) }
   let(:cors_script) { Rails.root.join("bin/rustfs-put-media-cors").read }
+  let(:cors_apply) { Rails.root.join("lib/rustfs/put_media_cors.rb").read }
   let(:rule) { cors.fetch("CORSRules").fetch(0) }
 
   it "keeps the Rails host on mediamodus.ru and the Hub S3 endpoint on the LAN" do
@@ -52,8 +53,16 @@ RSpec.describe "mediamodus public S3 proxy" do # rubocop:disable RSpec/DescribeC
     expect(rule.fetch("AllowedMethods")).to eq([ "GET", "PUT", "HEAD" ])
     expect(rule.fetch("AllowedHeaders")).to include("Content-Type", "Content-MD5", "Content-Disposition", "x-amz-*")
     expect(rule.fetch("ExposeHeaders")).to include("ETag")
-    expect(cors_script).to include("put-bucket-cors")
-    expect(cors_script).not_to include("put-bucket-policy")
-    expect(cors_script).not_to include("public-read")
+  end
+
+  it "applies bucket CORS from the app container and leaves the bucket private" do
+    expect(cors_script).to include("PutMediaCors")
+    expect(cors_script).not_to include("docker")
+    expect(cors_apply).to include("put_bucket_cors")
+    expect(cors_apply).to include("force_path_style: true")
+    expect(cors_apply).not_to include("put_bucket_policy")
+    expect(cors_apply).not_to include("put-bucket-policy")
+    expect(cors_apply).not_to include("public-read")
+    expect(cors_apply).not_to include("docker")
   end
 end
