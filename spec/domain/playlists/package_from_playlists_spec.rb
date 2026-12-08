@@ -141,8 +141,11 @@ RSpec.describe Playlists::PackageFromPlaylists do
     create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
     create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
     stub_blob_service(build_station_s3_service)
-    morning = travel_to(Time.utc(2026, 9, 2, 1, 0, 0)) { described_class.call(station: station) }
-    evening = travel_to(Time.utc(2026, 9, 2, 23, 0, 0)) { described_class.call(station: station) }
+    # The group already freezes time with travel_to. A nested block raises.
+    travel_to(Time.utc(2026, 9, 2, 1, 0, 0))
+    morning = described_class.call(station: station)
+    travel_to(Time.utc(2026, 9, 2, 23, 0, 0))
+    evening = described_class.call(station: station)
 
     expect(evening[:etag]).to eq(morning[:etag])
     expect(evening[:entries].first.dig(:media, :url)).to eq(morning[:entries].first.dig(:media, :url))
