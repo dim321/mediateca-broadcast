@@ -115,7 +115,7 @@ HasMany on forms is opt-in (screen tags, group `screen_ids`, nested organization
 - `operating-hours` — copy Monday on location form
 - `screen-form` — filter stations by location, inherit-hours toggle, optional name autofill (`data-auto-fill-name`)
 - `portrait-blocks` — add/reorder portrait blocks; service theme picker for headers/welcome/close; pick strategy for filler, insertion, and service kinds; rotation for filler/insertion
-- `clip-upload` — sequential multi-file upload (service theme folders and media assets index); `fileParam` value selects the file field name
+- `clip-upload` — parallel multi-file direct upload (service theme folders and media assets index; the same controller is on the cabinet media form). Selected files start storage together. `fileParam` chooses the file field name; `surface` is `admin` or `cabinet`
 
 New interactivity: a small controller in `app/javascript/admin/controllers/`, not Flowbite JS.
 

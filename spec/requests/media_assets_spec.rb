@@ -155,13 +155,29 @@ RSpec.describe "MediaAssets", type: :request do
       expect(ProcessMediaMetadataJob).to have_received(:perform_later).with(MediaAsset.last.id)
     end
 
-    it "points the file field at direct upload" do
+    it "starts selected files on the shared parallel direct uploader" do
       get media_assets_path
 
-      input = Nokogiri::HTML(response.body).at_css("#media_asset_file_input")
+      document = Nokogiri::HTML(response.body)
+      form = document.at_css("#media_asset_upload_form")
+      input = form.at_css("#media_asset_file_input")
 
+      expect(form["data-controller"]).to eq("clip-upload")
+      expect(form["data-clip-upload-surface-value"]).to eq("cabinet")
+      expect(form["data-clip-upload-max-files-value"]).to eq("20")
+      expect(form["data-clip-upload-file-param-value"]).to eq("media_asset[file]")
+      expect(form["data-action"]).to include("submit->clip-upload#submit")
+      expect(input["name"]).to eq("media_asset[file]")
+      expect(input["multiple"]).to eq("multiple")
+      expect(input["data-clip-upload-target"]).to eq("input")
+      expect(input["data-action"]).to include("change->clip-upload#validateSelection")
       expect(input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
-      expect(response.body).to include("@rails/activestorage")
+      expect(response.body).to include(
+        "@rails/activestorage",
+        I18n.t("media_assets.index.upload_progress"),
+        I18n.t("media_assets.index.upload_too_many"),
+        I18n.t("media_assets.index.upload_multiple_hint")
+      )
     end
 
     it "creates an asset from an already uploaded blob" do
