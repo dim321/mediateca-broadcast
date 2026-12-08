@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# Cabinet clip uploads are the only direct-upload client. Guests and files the
-# media library would reject never receive a presigned PUT.
+# Cabinet clips and admin service-theme clips request presigned PUTs here.
+# Callers who cannot create a media asset, and files the library would reject,
+# do not get one.
 module MediaAssetDirectUpload
   extend ActiveSupport::Concern
 

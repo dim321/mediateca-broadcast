@@ -1,10 +1,13 @@
 import { Controller } from "@hotwired/stimulus"
+import { DirectUpload } from "@rails/activestorage"
 
 const MEDIA_ASSET_PATH = /\/admin\/media_assets\//
 
 // Sequential multi-file upload for admin create endpoints.
-// One selected file keeps the normal Turbo form submit (single-file API + redirect).
-// Several files are posted one-by-one to the same create endpoint.
+// One selected file keeps the normal form submit: multipart, or ActiveStorage
+// direct upload when the file field has data-direct-upload-url.
+// Several files are posted one-by-one. Direct upload PUTs each file first,
+// then the create endpoint receives only that file's signed blob id.
 export default class extends Controller {
   static targets = [ "input", "status", "submit" ]
   static values = {
@@ -18,6 +21,15 @@ export default class extends Controller {
   }
 
   #uploading = false
+
+  connect() {
+    this.boundBatch = () => this.startBatch()
+    this.element.addEventListener("clip-upload:batch", this.boundBatch)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("clip-upload:batch", this.boundBatch)
+  }
 
   validateSelection() {
     if (!this.hasInputTarget) return
@@ -48,11 +60,27 @@ export default class extends Controller {
       return
     }
 
-    // Preserve the existing single-file Turbo redirect to the media asset.
+    // One file: multipart stays a Turbo submit. Direct upload is claimed by
+    // ActiveStorage's capture listener, which replaces the file with a signed id.
     if (files.length === 1) return
 
     event.preventDefault()
     await this.uploadAll(files)
+  }
+
+  startBatch() {
+    if (this.#uploading || !this.hasInputTarget) return
+
+    const files = Array.from(this.inputTarget.files || [])
+    if (files.length > this.maxFilesValue) {
+      this.inputTarget.value = ""
+      this.showStatus(this.tooManyValue, "error")
+      return
+    }
+
+    if (files.length < 2) return
+
+    this.uploadAll(files)
   }
 
   async uploadAll(files) {
@@ -105,7 +133,11 @@ export default class extends Controller {
   }
 
   async uploadOne(file) {
-    const body = this.buildFormData(file)
+    const body = this.directUploadUrl
+      ? await this.bodyForDirectUpload(file)
+      : this.buildFormData(file)
+    if (!body) return { ok: false }
+
     const response = await fetch(this.element.action, {
       method: this.element.method || "post",
       body,
@@ -118,6 +150,29 @@ export default class extends Controller {
 
     const url = response.url || ""
     return { ok: response.ok && MEDIA_ASSET_PATH.test(url) }
+  }
+
+  async bodyForDirectUpload(file) {
+    const signedId = await this.uploadToStorage(file)
+    if (!signedId) return null
+
+    return this.buildFormData(signedId)
+  }
+
+  uploadToStorage(file) {
+    const upload = new DirectUpload(file, this.directUploadUrl)
+
+    return new Promise((resolve) => {
+      upload.create((error, attributes) => {
+        resolve(error ? null : attributes?.signed_id || null)
+      })
+    })
+  }
+
+  get directUploadUrl() {
+    if (!this.hasInputTarget) return ""
+
+    return this.inputTarget.getAttribute("data-direct-upload-url") || ""
   }
 
   buildFormData(file) {
@@ -173,4 +228,29 @@ export default class extends Controller {
       template || ""
     )
   }
+}
+
+// ActiveStorage claims submit during capture and would send every signed id in
+// one request. Create accepts a single file, so 2..N files stay sequential.
+let directUploadGateInstalled = false
+
+export function installClipUploadDirectUploadGate() {
+  if (directUploadGateInstalled) return
+
+  directUploadGateInstalled = true
+  document.addEventListener("submit", (event) => {
+    const form = event.target
+    if (!(form instanceof HTMLFormElement)) return
+    if (!form.matches('[data-controller~="clip-upload"]')) return
+
+    const input = form.querySelector('input[type="file"][data-direct-upload-url]:not([disabled])')
+    if (!input) return
+
+    const count = input.files?.length || 0
+    if (count < 2) return
+
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    form.dispatchEvent(new CustomEvent("clip-upload:batch"))
+  }, true)
 }

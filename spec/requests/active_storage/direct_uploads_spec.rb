@@ -29,6 +29,15 @@ RSpec.describe "Active Storage direct uploads", type: :request do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  it "presigns an allowed file for an operator" do
+    sign_in_as(create(:user, :manager, organization: create(:organization, :operator)))
+
+    expect { post_blob }.to change(ActiveStorage::Blob, :count).by(1)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body["signed_id"]).to eq(ActiveStorage::Blob.last.signed_id)
+  end
+
   it "presigns an allowed file at the size limit" do
     sign_in_as(create(:user))
 
