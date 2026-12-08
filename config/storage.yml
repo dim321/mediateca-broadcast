@@ -7,9 +7,10 @@ local:
   root: <%= Rails.root.join("storage") %>
 
 # rustfs (S3-compatible). Selected in production via ACTIVE_STORAGE_SERVICE=rustfs.
-# Rails and jobs use `endpoint` (private LAN). Presigned URLs use `public_endpoint`
-# when AWS_PUBLIC_ENDPOINT_URL_S3 is set; otherwise they use `endpoint` too.
-# Leave the variable unset where there is no public S3 host. Bucket stays private.
+# Rails and jobs use `endpoint` (private LAN). Browser presigns use `public_endpoint`
+# when AWS_PUBLIC_ENDPOINT_URL_S3 is set. Station package GETs use `station_endpoint`
+# when AWS_STATION_ENDPOINT_URL_S3 is set. Those hosts are different signatures.
+# Leave a variable unset where that host must not appear. Bucket stays private.
 rustfs:
   service: S3
   access_key_id: <%= ENV["AWS_ACCESS_KEY_ID"] %>
@@ -19,6 +20,9 @@ rustfs:
   endpoint: <%= ENV.fetch("AWS_ENDPOINT_URL_S3", "http://192.168.1.14:9010") %>
 <% if (public_s3_endpoint = ENV["AWS_PUBLIC_ENDPOINT_URL_S3"]&.strip) && !public_s3_endpoint.empty? %>
   public_endpoint: "<%= public_s3_endpoint %>"
+<% end %>
+<% if (station_s3_endpoint = ENV["AWS_STATION_ENDPOINT_URL_S3"]&.strip) && !station_s3_endpoint.empty? %>
+  station_endpoint: "<%= station_s3_endpoint %>"
 <% end %>
   force_path_style: true
   public: false

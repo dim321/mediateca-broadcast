@@ -64,6 +64,10 @@ env:
     # Хост в presigned URL браузера. Прокси отдаёт этот Host в RustFS как есть.
     # Rails и джобы остаются на AWS_ENDPOINT_URL_S3. На другом destination переменной нет.
     AWS_PUBLIC_ENDPOINT_URL_S3: https://s3.mediamodus.ru
+    # Хост в presigned GET пакета агента (plain HTTP, path-style, приватный бакет).
+    # Подпись браузера на этот адрес не подходит. Джобы остаются на AWS_ENDPOINT_URL_S3.
+    # Другие destination эту переменную не задают — пакет остаётся Rails proxy.
+    AWS_STATION_ENDPOINT_URL_S3: http://10.11.0.2:9000
     AWS_REQUEST_CHECKSUM_CALCULATION: when_required
     AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     # Large media uploads + rustfs proxying. Thruster default HTTP_READ_TIMEOUT is 30s.

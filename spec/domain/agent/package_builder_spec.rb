@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe Agent::PackageBuilder do
+  include StationS3Helpers
+
   describe '.call' do
     it 'includes plans intersecting the station offline-cache horizon with booking metadata' do
       client = create(:organization, :client)
@@ -92,6 +94,25 @@ RSpec.describe Agent::PackageBuilder do
 
       expect(package[:items].map { |item| item[:media_plan_id] }).to eq([ plan.id ])
       expect(package[:items].sole[:screen_ids]).to eq([ screen.id ])
+    end
+
+    it 'signs media.url as an absolute station GET when the station endpoint is set' do
+      client = create(:organization, :client)
+      station = create(:station, offline_cache_hours: 24)
+      screen = create(:screen, station:)
+      create_plan(client:, screen:, starts_at: 1.hour.ago, ends_at: 2.hours.from_now)
+      stub_blob_service(build_station_s3_service)
+
+      package = described_class.call(station:, now: Time.current)
+      url = package.dig(:items, 0, :rotation, :items, 0, :media, :url)
+      uri = URI.parse(url)
+
+      expect(uri.scheme).to eq('http')
+      expect(uri.host).to eq('10.11.0.2')
+      expect(uri.port).to eq(9000)
+      expect(uri.path).to start_with('/media/')
+      expect(uri.query).to include('X-Amz-Signature')
+      expect(url).not_to include('s3.mediamodus.ru')
     end
   end
 

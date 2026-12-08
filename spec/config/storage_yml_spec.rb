@@ -18,6 +18,7 @@ RSpec.describe "config/storage.yml" do # rubocop:disable RSpec/DescribeClass
       AWS_S3_BUCKET
       AWS_ENDPOINT_URL_S3
       AWS_PUBLIC_ENDPOINT_URL_S3
+      AWS_STATION_ENDPOINT_URL_S3
     ]
     originals = keys.index_with { |key| ENV[key] }
     ENV["AWS_ACCESS_KEY_ID"] = "test-access-key"
@@ -26,6 +27,7 @@ RSpec.describe "config/storage.yml" do # rubocop:disable RSpec/DescribeClass
     ENV["AWS_S3_BUCKET"] = "media"
     ENV["AWS_ENDPOINT_URL_S3"] = "http://192.168.1.14:9010"
     ENV.delete("AWS_PUBLIC_ENDPOINT_URL_S3")
+    ENV.delete("AWS_STATION_ENDPOINT_URL_S3")
     example.run
   ensure
     originals.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
@@ -45,6 +47,7 @@ RSpec.describe "config/storage.yml" do # rubocop:disable RSpec/DescribeClass
     )
     expect(rustfs["endpoint"]).to eq("http://192.168.1.14:9010")
     expect(rustfs).not_to have_key("public_endpoint")
+    expect(rustfs).not_to have_key("station_endpoint")
     expect(rustfs.dig("upload", "server_side_encryption")).to eq("AES256")
   end
 
@@ -56,8 +59,28 @@ RSpec.describe "config/storage.yml" do # rubocop:disable RSpec/DescribeClass
 
     expect(rustfs["endpoint"]).to eq("http://192.168.88.252:9000")
     expect(rustfs["public_endpoint"]).to eq("https://s3.mediamodus.ru")
+    expect(rustfs).not_to have_key("station_endpoint")
     expect(services.fetch("backups")["endpoint"]).to eq("http://192.168.88.252:9000")
     expect(services.fetch("backups")).not_to have_key("public_endpoint")
+  end
+
+  it "exposes station_endpoint from AWS_STATION_ENDPOINT_URL_S3 and keeps the job endpoint" do
+    ENV["AWS_ENDPOINT_URL_S3"] = "http://192.168.88.252:9000"
+    ENV["AWS_STATION_ENDPOINT_URL_S3"] = "http://10.11.0.2:9000"
+
+    rustfs = services.fetch("rustfs")
+
+    expect(rustfs["endpoint"]).to eq("http://192.168.88.252:9000")
+    expect(rustfs["station_endpoint"]).to eq("http://10.11.0.2:9000")
+    expect(rustfs["force_path_style"]).to be(true)
+    expect(rustfs["public"]).to be(false)
+    expect(services.fetch("backups")).not_to have_key("station_endpoint")
+  end
+
+  it "omits station_endpoint when AWS_STATION_ENDPOINT_URL_S3 is blank" do
+    ENV["AWS_STATION_ENDPOINT_URL_S3"] = "  "
+
+    expect(services.fetch("rustfs")).not_to have_key("station_endpoint")
   end
 
   it "omits public_endpoint when AWS_PUBLIC_ENDPOINT_URL_S3 is blank" do

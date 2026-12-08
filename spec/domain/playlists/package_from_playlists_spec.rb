@@ -5,6 +5,7 @@ require "rails_helper"
 RSpec.describe Playlists::PackageFromPlaylists do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
+  include StationS3Helpers
 
   around do |example|
     travel_to(Time.utc(2026, 9, 2, 18, 0, 0), &example)
@@ -114,5 +115,39 @@ RSpec.describe Playlists::PackageFromPlaylists do
     expect(today[:offset_seconds]).to eq(90)
     expect(today[:source_kind]).to eq("filler")
     expect(today[:media_plan_id]).to be_nil
+  end
+
+  it "signs media.url as an absolute station GET when the station endpoint is set" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+    stub_blob_service(build_station_s3_service)
+
+    url = described_class.call(station: station).dig(:entries, 0, :media, :url)
+    uri = URI.parse(url)
+
+    expect(uri.scheme).to eq("http")
+    expect(uri.host).to eq("10.11.0.2")
+    expect(uri.port).to eq(9000)
+    expect(uri.path).to start_with("/media/")
+    expect(uri.query).to include("X-Amz-Signature")
+    expect(url).not_to include("s3.mediamodus.ru")
+  end
+
+  it "keeps the etag stable while the station URL stays in the same signing bucket" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+    stub_blob_service(build_station_s3_service)
+    # The group already freezes time with travel_to. A nested block raises.
+    travel_to(Time.utc(2026, 9, 2, 1, 0, 0))
+    morning = described_class.call(station: station)
+    travel_to(Time.utc(2026, 9, 2, 23, 0, 0))
+    evening = described_class.call(station: station)
+
+    expect(evening[:etag]).to eq(morning[:etag])
+    expect(evening[:entries].first.dig(:media, :url)).to eq(morning[:entries].first.dig(:media, :url))
   end
 end
