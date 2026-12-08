@@ -21,7 +21,10 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # rustfs is on a private LAN; proxy through Rails so agents/browsers never hit 192.168.1.14.
+  # Cabinet and admin preview stay on the Rails proxy. Agent package URLs are
+  # signed separately for AWS_STATION_ENDPOINT_URL_S3 when that variable is set.
+  # Direct upload uses AWS_PUBLIC_ENDPOINT_URL_S3. Jobs stay on AWS_ENDPOINT_URL_S3.
+  # Generic service URLs stay short-lived.
   config.active_storage.service = ENV.fetch("ACTIVE_STORAGE_SERVICE", "rustfs").to_sym
   config.active_storage.resolve_model_to_route = :rails_storage_proxy
   config.active_storage.service_urls_expire_in = 15.minutes

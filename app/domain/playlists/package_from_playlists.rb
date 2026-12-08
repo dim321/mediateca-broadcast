@@ -60,7 +60,7 @@ module Playlists
         screen_ids: item.screens.map(&:id).sort,
         media: {
           id: item.media_asset_id,
-          url: signed_blob_path(attachment),
+          url: media_url(attachment),
           mime_type: attachment.blob.content_type
         }
       }
@@ -81,12 +81,8 @@ module Playlists
       end
     end
 
-    def signed_blob_path(attachment)
-      Rails.application.routes.url_helpers.rails_blob_path(
-        attachment,
-        disposition: "inline",
-        only_path: true
-      )
+    def media_url(attachment)
+      Agent::BroadcastMediaUrl.call(attachment, station:)
     end
   end
 end

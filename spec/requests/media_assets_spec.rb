@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "MediaAssets", type: :request do
+  include StationS3Helpers
+
   let(:user) { create(:user) }
 
   describe "GET /media_assets" do
@@ -351,6 +353,18 @@ RSpec.describe "MediaAssets", type: :request do
       get media_asset_path(asset)
 
       expect(response.body).not_to include(mark_content_validation_media_asset_path(asset))
+    end
+
+    it "keeps the preview on a Rails blob path when station signing is configured" do
+      sign_in_as(user)
+      asset = create(:media_asset, :ready, :with_png_file, organization: user.organization)
+      stub_blob_service(build_station_s3_service)
+
+      get media_asset_path(asset)
+
+      expect(response.body).to include("/rails/active_storage/")
+      expect(response.body).not_to include("10.11.0.2")
+      expect(response.body).not_to include("s3.mediamodus.ru")
     end
   end
 
