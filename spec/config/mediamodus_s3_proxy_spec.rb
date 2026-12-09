@@ -54,6 +54,12 @@ RSpec.describe "mediamodus public S3 proxy" do # rubocop:disable RSpec/DescribeC
     expect(deploy_text).to include("http://10.11.0.2:9000")
   end
 
+  it "lowers web HTTP_READ_TIMEOUT after clip bodies leave the Hub path" do
+    expect(deploy.dig("env", "clear", "HTTP_READ_TIMEOUT")).to eq(180)
+    expect(deploy.dig("env", "clear", "HTTP_WRITE_TIMEOUT")).to eq(300)
+    expect(Rails.root.join("config/deploy.yml").read).to include("HTTP_READ_TIMEOUT: 300")
+  end
+
   it "allows cabinet browser CORS on the private media bucket only" do
     expect(cors.fetch("CORSRules").size).to eq(1)
     expect(rule.fetch("AllowedOrigins")).to eq([ "https://mediamodus.ru" ])

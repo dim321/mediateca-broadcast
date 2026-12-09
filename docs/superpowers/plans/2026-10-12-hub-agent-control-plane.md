@@ -4,7 +4,7 @@
 
 **Goal:** Довести Broadcast Hub до контракта station M2: опциональный `tv_monitor` в config, приём telemetry, очередь per-screen команд с signed PUT для screenshot/record и идемпотентный ack.
 
-**Architecture:** Station по-прежнему сама ходит в Hub по Bearer-токену. Новые маршруты сидят на `Api::Agent::V1::BaseController`. Снимок telemetry — одна строка на station и одна на screen (без истории). Команда живёт в `agent_commands` со статусом `pending`, пока `command_results` не переведёт её в `acked`. Файл screenshot/record station кладёт PUT-ом на Hub (URL авторизует сам себя), Hub пишет байты в Active Storage. Прямой presign в rustfs не используем: в `config/storage.yml` бакет приватный, клиенты ходят только в приложение.
+**Architecture:** Station по-прежнему сама ходит в Hub по Bearer-токену. Новые маршруты сидят на `Api::Agent::V1::BaseController`. Снимок telemetry — одна строка на station и одна на screen (без истории). Команда живёт в `agent_commands` со статусом `pending`, пока `command_results` не переведёт её в `acked`. Файл screenshot/record station кладёт PUT-ом на Hub (URL авторизует сам себя), Hub пишет байты в Active Storage. **Artifact upload: оставить через Hub** — прямой presign PUT в rustfs не делаем (решение фазы 3 direct-S3; клипы ЛК/станции ходят в S3 отдельно, артефакты команд остаются `PUT /api/agent/uploads/:token`).
 
 **Tech Stack:** Rails 8.1, PostgreSQL, Active Storage, RSpec, FactoryBot, существующий `ServiceObject` (`Agent::BaseService`).
 
@@ -2557,4 +2557,4 @@ Expected: no offenses.
 - Команды без `screen_id`.
 - Входящий push Hub → station.
 - Правки `mediateca-station`.
-- Presigned PUT напрямую в rustfs.
+- Presigned PUT артефактов напрямую в rustfs (**оставить через Hub**; см. Architecture).
