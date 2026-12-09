@@ -45,7 +45,7 @@ the version.
       "screen_ids": [7, 8],
       "media": {
         "id": 19,
-        "url": "/rails/active_storage/blobs/redirect/...",
+        "url": "http://10.11.0.2:9000/media/...?X-Amz-Signature=...",
         "mime_type": "video/mp2t"
       }
     }
@@ -61,6 +61,10 @@ the version.
 `position`. `starts_at` is `broadcast_day_starts_at + offset_seconds`. Video media
 uses the prepared `broadcast_file` (`.ts`); non-video uses the original file. An
 item without a delivery attachment is omitted.
+
+`media.url` matches v1: absolute station-host presigned GET when
+`AWS_STATION_ENDPOINT_URL_S3` is set, otherwise a relative Rails proxy path.
+Stations must not rewrite it to the browser host `https://s3.mediamodus.ru`.
 
 `screen_map` maps `screen_id` → 0-based indexes into `entries`.
 
