@@ -1000,6 +1000,10 @@ ru:
       template_blank: Шаблон по умолчанию
       template_keep: Не менять текущий
       service_theme_blank: Без тематики
+      destroy_network_registered: Нельзя удалить экран, пока он зарегистрирован в сети.
+      destroy_active_order: Нельзя удалить экран, пока на нём есть действующий рекламный заказ.
+      destroy_restricted: Нельзя удалить экран, пока на него ссылаются другие данные.
+
     agent_commands:
       title: Команды станции
       created: Команда поставлена в очередь.

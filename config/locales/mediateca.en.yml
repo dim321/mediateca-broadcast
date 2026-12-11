@@ -990,6 +990,10 @@ en:
       template_blank: Default template
       template_keep: Keep current
       service_theme_blank: No service theme
+      destroy_network_registered: Cannot delete a screen while it is registered on the network.
+      destroy_active_order: Cannot delete a screen while an active advertising order targets it.
+      destroy_restricted: Cannot delete this screen while related records still exist.
+
     agent_commands:
       title: Station commands
       created: Command queued.
