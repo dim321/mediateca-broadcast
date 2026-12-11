@@ -73,7 +73,7 @@ end
 
 gem "pundit", "~> 2.5", groups: []
 gem "bcrypt", "~> 3.1", groups: []
-gem "rails-i18n", "~> 8.0"
+gem "rails-i18n", "~> 8.1"
 
 gem "lograge", "~> 0.16.0", group: :production
 
