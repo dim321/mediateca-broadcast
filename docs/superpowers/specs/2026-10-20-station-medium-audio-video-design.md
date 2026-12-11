@@ -188,8 +188,9 @@ admin soft-warn is out of MVP.
 ### Agent package
 
 - `Playlists::PackageFromPlaylists` / media URL presenter: no new fields.
-- Audio: `media.url` = original blob redirect/service URL; `mime_type` from
-  blob; `duration_seconds` unchanged.
+- Audio: `media.url` = original blob delivery URL (relative proxy path, or
+  absolute station-host presigned GET when `AWS_STATION_ENDPOINT_URL_S3` is
+  set); `mime_type` from blob; `duration_seconds` unchanged.
 - Do not add `schema_version` to v1 package. Do not change v2 entry shape.
 
 ## Error handling

@@ -54,7 +54,7 @@ screen mapping, media, or rotation ordering changes.
             "display_duration_seconds": null,
             "media": {
               "id": 19,
-              "url": "/rails/active_storage/blobs/redirect/...",
+              "url": "http://10.11.0.2:9000/media/...?X-Amz-Signature=...",
               "mime_type": "video/mp2t"
             }
           }
@@ -76,6 +76,14 @@ union; each item carries `organization_id` and `airtime_booking_id`. Video media
 uses its prepared `broadcast_file` (`.ts`); non-video media uses its original
 file. A video without a prepared `.ts` is omitted. Rotation entries preserve
 ascending `position`. Plans without a confirmed covering booking are omitted.
+
+`media.url` is a string the station downloads without Bearer. When
+`AWS_STATION_ENDPOINT_URL_S3` is set (mediamodus: `http://10.11.0.2:9000`), it is
+an absolute path-style presigned GET for that host — not
+`https://s3.mediamodus.ru`, and not a Hub proxy hop. Without that variable it
+stays a relative Active Storage proxy path joined to `hub_base_url`. Field shape
+is unchanged; only the URL value differs. Cabinet/admin preview stays on the
+Rails proxy.
 
 An eligible station with no media plans receives HTTP `200` with `"items": []` and
 `"screen_map": {}`. It never receives `204`.

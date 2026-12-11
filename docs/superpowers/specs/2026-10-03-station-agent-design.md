@@ -201,11 +201,14 @@ HTTP 200 body (timed entries, never the v1 `items` shape):
 The station schedules from `entries[].screen_ids`. It does not read
 `screen_map`. It does not branch on `source_kind` or `media_plan_id`.
 
-`media.url` is a path, joined to `hub_base_url`. It is an Active Storage
-signed redirect and authorizes itself. The downloader follows up to five
-redirects and does not attach the bearer token to those requests. Video URLs
-point at the `.ts` broadcast file. A video without that file is absent from
-`entries`. Non-video uses the original file and the same `media` object.
+`media.url` may be a relative Active Storage proxy path (joined to
+`hub_base_url`) or an absolute URL. On mediamodus the Hub signs an absolute
+plain-HTTP GET for `http://10.11.0.2:9000` (same RustFS as the LAN job
+endpoint). Absolute URLs win over the hub base via `url.ResolveReference`.
+The downloader follows up to five redirects and does not attach the bearer
+token. Video URLs point at the `.ts` broadcast file. A video without that
+file is absent from `entries`. Non-video uses the original file and the same
+`media` object. Stations do not use `https://s3.mediamodus.ru` for cache.
 
 An entry is ignored, and an error is logged, when `starts_at` is missing,
 `duration_seconds` is less than or equal to zero, or `media.id` / `media.url`
@@ -413,7 +416,8 @@ The suite covers:
 - an empty `entries` array force-stops the screen;
 - a new package whose current entry differs force-stops the old clip;
 - a relative `media.url` is joined to `hub_base_url` and fetched without the
-  bearer token, following a redirect;
+  bearer token, following a redirect; an absolute station S3 URL
+  (`http://10.11.0.2:9000/...`) is fetched as-is;
 - a `.partial` file is not served and not played;
 - a changed URL for the same `media.id` downloads again;
 - an id missing from a new HTTP 200 package is deleted; it is kept when the

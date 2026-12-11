@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 module Agent
+  # Screenshot/record bytes stay on PUT /api/agent/uploads (Hub → Active
+  # Storage). Direct S3 presign for artifacts is intentionally out of scope.
   class StoreArtifact < BaseService
     MAX_BYTES = 100.megabytes
     CONTENT_TYPES = {

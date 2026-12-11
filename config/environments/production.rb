@@ -21,10 +21,11 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Cabinet and admin preview stay on the Rails proxy. Agent package URLs are
-  # signed separately for AWS_STATION_ENDPOINT_URL_S3 when that variable is set.
-  # Direct upload uses AWS_PUBLIC_ENDPOINT_URL_S3. Jobs stay on AWS_ENDPOINT_URL_S3.
-  # Generic service URLs stay short-lived.
+  # Keep rails_storage_proxy for cabinet/admin preview and download. Do not
+  # point browsers at the station host (AWS_STATION_ENDPOINT_URL_S3). Agent
+  # package media.url is signed for that station host when set; browser direct
+  # upload uses AWS_PUBLIC_ENDPOINT_URL_S3; jobs stay on AWS_ENDPOINT_URL_S3.
+  # Generic service URLs stay short-lived (15 minutes).
   config.active_storage.service = ENV.fetch("ACTIVE_STORAGE_SERVICE", "rustfs").to_sym
   config.active_storage.resolve_model_to_route = :rails_storage_proxy
   config.active_storage.service_urls_expire_in = 15.minutes
