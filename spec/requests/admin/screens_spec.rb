@@ -145,6 +145,51 @@ RSpec.describe "Admin screens", type: :request do
     end
   end
 
+  describe "DELETE /admin/screens/:id" do
+    it "deletes an unregistered screen even when a playlist still references it" do
+      screen = create(:screen, station: station, network_registered: false)
+      playlist = create(:playlist, station: station)
+      item = create(:playlist_item, playlist: playlist)
+      item.playlist_item_screens.delete_all
+      create(:playlist_item_screen, playlist_item: item, screen: screen)
+
+      expect {
+        delete admin_screen_path(screen)
+      }.to change(Screen, :count).by(-1)
+
+      expect(response).to redirect_to(admin_screens_path)
+      follow_redirect!
+      expect(response.body).to include(I18n.t("admin.crud.destroyed"))
+    end
+
+    it "rejects a network-registered screen" do
+      screen = create(:screen, station: station, network_registered: true)
+
+      expect {
+        delete admin_screen_path(screen)
+      }.not_to change(Screen, :count)
+
+      expect(response).to redirect_to(admin_screens_path)
+      follow_redirect!
+      expect(response.body).to include(I18n.t("admin.screens.destroy_network_registered"))
+    end
+
+    it "rejects a screen with an active advertising order" do
+      screen = create(:screen, station: station, network_registered: false)
+      order = create(:advertising_order, status: :active)
+      create(:advertising_order_line, advertising_order: order, screen: screen)
+
+      expect {
+        delete admin_screen_path(screen)
+      }.not_to change(Screen, :count)
+
+      expect(response).to redirect_to(admin_screens_path)
+      follow_redirect!
+      expect(response.body).to include(I18n.t("admin.screens.destroy_active_order"))
+    end
+  end
+
+
   describe "POST /admin/screens" do
     it "creates a screen with an explicit name" do
       expect {

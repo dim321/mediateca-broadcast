@@ -77,8 +77,19 @@ module Admin
 
     def destroy
       @screen = Screen.find(params[:id])
-      destroy_with_restriction(@screen, admin_screens_path, notice: t("admin.crud.destroyed"))
+      Fleet::DestroyScreen.call(screen: @screen)
+      redirect_to admin_screens_path, notice: t("admin.crud.destroyed"), status: :see_other
+    rescue Fleet::DestroyScreen::NetworkRegistered
+      redirect_to admin_screens_path, alert: t("admin.screens.destroy_network_registered"), status: :see_other
+    rescue Fleet::DestroyScreen::ActiveOrderPresent
+      redirect_to admin_screens_path, alert: t("admin.screens.destroy_active_order"), status: :see_other
+    rescue ActiveRecord::DeleteRestrictionError, ActiveRecord::InvalidForeignKey, ActiveRecord::RecordNotDestroyed
+      message = @screen.errors.full_messages.to_sentence.presence
+      redirect_to admin_screens_path,
+        alert: message || t("admin.screens.destroy_restricted"),
+        status: :see_other
     end
+
 
     private
 
