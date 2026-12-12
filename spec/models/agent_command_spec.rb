@@ -142,4 +142,3 @@ RSpec.describe AgentCommand, type: :model do
     end
   end
 end
-

@@ -35,4 +35,3 @@ module Agent
     attr_reader :command, :io, :content_type
   end
 end
-

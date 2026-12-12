@@ -87,4 +87,3 @@ class AgentCommand < ApplicationRecord
     errors.add(:screen, :invalid)
   end
 end
-

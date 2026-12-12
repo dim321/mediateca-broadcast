@@ -439,7 +439,8 @@ RSpec.describe "Admin screens", type: :request do
 
     it "shows the latest screenshot preview with open and download links" do
       command = create(:agent_command, screen: screen, station: screen.station,
-        command_type: "screenshot", issued_at: 1.hour.ago)
+        command_type: "screenshot", status: "acked", issued_at: 1.hour.ago,
+        succeeded: true, finished_at: 1.hour.ago)
       command.artifact.attach(io: StringIO.new("png-bytes"), filename: "screenshot.png", content_type: "image/png")
 
       get admin_screen_path(screen)
@@ -462,7 +463,6 @@ RSpec.describe "Admin screens", type: :request do
       expect(response.body).to include('http-equiv="refresh"')
       expect(response.body).to include(I18n.t("admin.screens.screenshot.empty"))
     end
-
 
     it "queues a restart_stream that the agent poll can see" do
       token = SecureRandom.hex(16)
