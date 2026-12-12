@@ -12,7 +12,10 @@ module Admin
       @screen = Screen.includes(:tags, :station, :owner_organization, :broadcast_point_groups,
         broadcast_portrait: :service_theme).find(params[:id])
       @agent_commands = @screen.agent_commands.order(issued_at: :desc).limit(20)
+      @latest_screenshot = AgentCommand.latest_screenshot_for(@screen)
+      @awaiting_screenshot = @screen.agent_commands.screenshots.pending.exists?
     end
+
 
     def new
       station = station_for_screen_guard

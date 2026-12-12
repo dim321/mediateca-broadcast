@@ -437,6 +437,33 @@ RSpec.describe "Admin screens", type: :request do
       expect(response.body).not_to include(%(value="fetch_screens"))
     end
 
+    it "shows the latest screenshot preview with open and download links" do
+      command = create(:agent_command, screen: screen, station: screen.station,
+        command_type: "screenshot", issued_at: 1.hour.ago)
+      command.artifact.attach(io: StringIO.new("png-bytes"), filename: "screenshot.png", content_type: "image/png")
+
+      get admin_screen_path(screen)
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include(I18n.t("admin.screens.screenshot.title"))
+      expect(response.body).to include(I18n.t("admin.screens.screenshot.open"))
+      expect(response.body).to include(I18n.t("admin.screens.screenshot.download"))
+      expect(response.body).to include(%(id="#{ActionView::RecordIdentifier.dom_id(screen, :screenshot_preview)}"))
+      expect(response.body).to include("turbo-cable-stream-source")
+      expect(response.body).not_to include('http-equiv="refresh"')
+    end
+
+    it "polls while a screenshot command is still pending" do
+      create(:agent_command, screen: screen, station: screen.station,
+        command_type: "screenshot", status: "pending")
+
+      get admin_screen_path(screen)
+
+      expect(response.body).to include('http-equiv="refresh"')
+      expect(response.body).to include(I18n.t("admin.screens.screenshot.empty"))
+    end
+
+
     it "queues a restart_stream that the agent poll can see" do
       token = SecureRandom.hex(16)
       station.assign_agent_token!(token)
@@ -455,6 +482,8 @@ RSpec.describe "Admin screens", type: :request do
     end
 
     it "queues a screenshot whose upload url is on this host" do
+      allow_any_instance_of(AgentCommand).to receive(:broadcast_admin_screenshot_preview)
+
       post admin_screen_agent_commands_path(screen), params: {
         agent_command: { command_type: "screenshot", url: "https://evil.example/put", buffer_ms: "", seconds: "" }
       }
@@ -468,6 +497,7 @@ RSpec.describe "Admin screens", type: :request do
       expect(response).to have_http_status(:no_content)
       expect(command.reload.artifact.download).to eq("png-bytes")
     end
+
 
     it "rejects a non-https apk url and leaves the queue empty" do
       post admin_screen_agent_commands_path(screen), params: {

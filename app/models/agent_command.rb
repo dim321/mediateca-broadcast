@@ -44,13 +44,36 @@ class AgentCommand < ApplicationRecord
 
   enum :status, { pending: "pending", acked: "acked" }, default: :pending, validate: true
 
+  scope :screenshots, -> { where(command_type: "screenshot") }
+  scope :with_artifact, -> { joins(:artifact_attachment) }
+
   validates :public_id, :command_type, :issued_at, presence: true
   validates :public_id, uniqueness: true
   validates :command_type, inclusion: { in: TYPES }
   validate :screen_matches_command_scope
 
+  def self.latest_screenshot_for(screen)
+    screen.agent_commands
+      .screenshots
+      .with_artifact
+      .includes(artifact_attachment: :blob)
+      .order(issued_at: :desc)
+      .first
+  end
+
   def expects_upload?
     UPLOAD_TYPES.include?(command_type)
+  end
+
+  def broadcast_admin_screenshot_preview
+    return unless command_type == "screenshot"
+    return if screen.blank?
+    return unless artifact.attached?
+
+    broadcast_replace_to [ screen, :screenshot ],
+      target: ActionView::RecordIdentifier.dom_id(screen, :screenshot_preview),
+      partial: "admin/screens/screenshot_preview",
+      locals: { screen: screen, command: self }
   end
 
   private
@@ -64,3 +87,4 @@ class AgentCommand < ApplicationRecord
     errors.add(:screen, :invalid)
   end
 end
+

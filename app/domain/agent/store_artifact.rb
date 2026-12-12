@@ -26,6 +26,7 @@ module Agent
         filename: FILENAMES.fetch(command.command_type),
         content_type: content_type
       )
+      command.broadcast_admin_screenshot_preview
       command.artifact.blob
     end
 
@@ -34,3 +35,4 @@ module Agent
     attr_reader :command, :io, :content_type
   end
 end
+
