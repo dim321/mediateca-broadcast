@@ -9,6 +9,10 @@ RSpec.describe "Api::Agent::Uploads", type: :request do
 
   let(:command) { create(:agent_command, command_type: "screenshot", params: {}) }
 
+  before do
+    allow_any_instance_of(AgentCommand).to receive(:broadcast_admin_screenshot_preview)
+  end
+
   def put_artifact(token:, body:, content_type:)
     put "/api/agent/uploads/#{token}",
       params: body,
@@ -25,6 +29,24 @@ RSpec.describe "Api::Agent::Uploads", type: :request do
     expect(command.artifact.content_type).to eq("image/png")
     expect(command.artifact.filename.to_s).to eq("screenshot.png")
   end
+
+  it "broadcasts the admin screenshot preview after a successful upload" do
+    token = Agent::ArtifactToken.generate(command.public_id)
+    allow_any_instance_of(AgentCommand).to receive(:broadcast_admin_screenshot_preview).and_call_original
+    expect_any_instance_of(AgentCommand).to receive(:broadcast_replace_to).with(
+      [ command.screen, :screenshot ],
+      hash_including(
+        target: ActionView::RecordIdentifier.dom_id(command.screen, :screenshot_preview),
+        partial: "admin/screens/screenshot_preview"
+      )
+    )
+
+    put_artifact(token:, body: "png-bytes", content_type: "image/png")
+
+    expect(response).to have_http_status(:no_content)
+  end
+
+
 
   it "replaces the blob when the station retries the put" do
     token = Agent::ArtifactToken.generate(command.public_id)

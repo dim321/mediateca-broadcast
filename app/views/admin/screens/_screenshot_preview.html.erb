@@ -1,0 +1,26 @@
+<%# locals: screen:, command: %>
+<div id="<%= dom_id(screen, :screenshot_preview) %>">
+  <% if command&.artifact&.attached? %>
+    <div class="space-y-3">
+      <%= image_tag url_for(command.artifact),
+            class: "max-w-full border border-gray-200 rounded-lg",
+            alt: t("admin.screens.screenshot.title") %>
+      <div class="flex flex-wrap gap-4 text-sm">
+        <%= link_to t("admin.screens.screenshot.open"),
+              rails_blob_path(command.artifact, disposition: :inline),
+              class: "text-blue-700 hover:underline",
+              target: "_blank",
+              rel: "noopener noreferrer" %>
+        <%= link_to t("admin.screens.screenshot.download"),
+              rails_blob_path(command.artifact, disposition: :attachment),
+              class: "text-blue-700 hover:underline" %>
+      </div>
+      <p class="text-sm text-gray-500">
+        <%= t("admin.screens.screenshot.captured_at",
+              time: l(command.artifact.blob.created_at, format: :long)) %>
+      </p>
+    </div>
+  <% else %>
+    <p class="text-sm text-gray-500"><%= t("admin.screens.screenshot.empty") %></p>
+  <% end %>
+</div>

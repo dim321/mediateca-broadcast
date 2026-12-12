@@ -82,4 +82,63 @@ RSpec.describe AgentCommand, type: :model do
       end.to raise_error(ActiveRecord::RecordNotUnique)
     end
   end
+
+  describe ".latest_screenshot_for" do
+    let(:screen) { create(:screen) }
+
+    it "returns the newest screenshot that has an attached artifact" do
+      older = create(:agent_command, screen: screen, station: screen.station,
+        command_type: "screenshot", issued_at: 2.hours.ago)
+      newer = create(:agent_command, screen: screen, station: screen.station,
+        command_type: "screenshot", issued_at: 1.hour.ago)
+      create(:agent_command, screen: screen, station: screen.station,
+        command_type: "screenshot", issued_at: Time.current)
+      create(:agent_command, screen: screen, station: screen.station,
+        command_type: "record", issued_at: Time.current)
+
+      older.artifact.attach(io: StringIO.new("old"), filename: "screenshot.png", content_type: "image/png")
+      newer.artifact.attach(io: StringIO.new("new"), filename: "screenshot.png", content_type: "image/png")
+
+      expect(described_class.latest_screenshot_for(screen)).to eq(newer)
+    end
+
+    it "returns nil when no screenshot has an artifact" do
+      create(:agent_command, screen: screen, station: screen.station, command_type: "screenshot")
+
+      expect(described_class.latest_screenshot_for(screen)).to be_nil
+    end
+  end
+
+  describe "#broadcast_admin_screenshot_preview" do
+    let(:screen) { create(:screen) }
+    let(:command) do
+      create(:agent_command, screen: screen, station: screen.station, command_type: "screenshot")
+    end
+
+    it "broadcasts a replace for the screen screenshot stream" do
+      command.artifact.attach(io: StringIO.new("png"), filename: "screenshot.png", content_type: "image/png")
+      allow(command).to receive(:broadcast_replace_to)
+
+      command.broadcast_admin_screenshot_preview
+
+      expect(command).to have_received(:broadcast_replace_to).with(
+        [ screen, :screenshot ],
+        hash_including(
+          target: ActionView::RecordIdentifier.dom_id(screen, :screenshot_preview),
+          partial: "admin/screens/screenshot_preview",
+          locals: { screen: screen, command: command }
+        )
+      )
+    end
+
+    it "does nothing for non-screenshot commands" do
+      other = create(:agent_command, screen: screen, station: screen.station, command_type: "record")
+      other.artifact.attach(io: StringIO.new("mp4"), filename: "record.mp4", content_type: "video/mp4")
+      allow(other).to receive(:broadcast_replace_to)
+
+      other.broadcast_admin_screenshot_preview
+
+      expect(other).not_to have_received(:broadcast_replace_to)
+    end
+  end
 end
