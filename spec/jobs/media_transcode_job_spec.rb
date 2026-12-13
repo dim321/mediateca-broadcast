@@ -13,7 +13,7 @@ RSpec.describe MediaTranscodeJob, type: :job do
 
   it "attaches a broadcast file and marks a video ready" do
     asset = create_video_asset
-    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path|
+    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
       FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
     end
 
@@ -23,6 +23,28 @@ RSpec.describe MediaTranscodeJob, type: :job do
     expect(asset).to be_ready
     expect(asset.broadcast_file).to be_attached
     expect(asset.broadcast_file.content_type).to eq("video/mp2t")
+  end
+
+  it "passes portrait stream dimensions from metadata into the encoder" do
+    asset = create_video_asset(
+      metadata: {
+        "streams" => [
+          { "codec_type" => "video", "codec_name" => "h264", "width" => 1080, "height" => 1920 }
+        ]
+      }
+    )
+    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
+      FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
+    end
+
+    described_class.perform_now(asset.id)
+
+    expect(Media::TsEncoder).to have_received(:call).with(
+      kind_of(String),
+      kind_of(String),
+      width: 1080,
+      height: 1920
+    )
   end
 
   it "leaves non-video assets ready without transcoding" do
@@ -66,8 +88,8 @@ RSpec.describe MediaTranscodeJob, type: :job do
 
   private
 
-  def create_video_asset
-    asset = build(:media_asset, organization: organization, uploaded_by: user)
+  def create_video_asset(metadata: {})
+    asset = build(:media_asset, organization: organization, uploaded_by: user, metadata: metadata)
     asset.file.attach(
       io: StringIO.new("source video"),
       filename: "source.mp4",
