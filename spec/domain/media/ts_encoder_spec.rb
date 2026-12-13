@@ -51,28 +51,29 @@ RSpec.describe Media::TsEncoder do
   end
 
   describe ".call" do
-    it "passes the portrait filter into ffmpeg when source is vertical" do
-      status = instance_double(Process::Status, success?: true)
-      allow(File).to receive(:exist?).and_return(true)
-      allow(File).to receive(:size).and_return(1)
-      expect(Open3).to receive(:capture3) do |*argv|
-        expect(argv).to include("-vf", described_class::PORTRAIT_VF)
-        [ "", "", status ]
-      end
+    let(:success_status) { instance_double(Process::Status, success?: true) }
+    let(:ffmpeg_argv) { [] }
 
+    before do
+      allow(File).to receive_messages(exist?: true, size: 1)
+      allow(Open3).to receive(:capture3) do |*argv|
+        ffmpeg_argv.replace(argv)
+        [ "", "", success_status ]
+      end
+    end
+
+    it "passes the portrait filter into ffmpeg when source is vertical" do
       described_class.call("/tmp/in.mp4", "/tmp/out.ts", width: 720, height: 1280)
+
+      expect(Open3).to have_received(:capture3)
+      expect(ffmpeg_argv).to include("-vf", described_class::PORTRAIT_VF)
     end
 
     it "passes the landscape filter into ffmpeg when source is horizontal" do
-      status = instance_double(Process::Status, success?: true)
-      allow(File).to receive(:exist?).and_return(true)
-      allow(File).to receive(:size).and_return(1)
-      expect(Open3).to receive(:capture3) do |*argv|
-        expect(argv).to include("-vf", described_class::LANDSCAPE_VF)
-        [ "", "", status ]
-      end
-
       described_class.call("/tmp/in.mp4", "/tmp/out.ts", width: 1920, height: 1080)
+
+      expect(Open3).to have_received(:capture3)
+      expect(ffmpeg_argv).to include("-vf", described_class::LANDSCAPE_VF)
     end
 
     it "raises EncodingError when ffmpeg fails" do
