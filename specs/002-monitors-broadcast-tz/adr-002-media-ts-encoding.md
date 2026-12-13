@@ -11,7 +11,10 @@ Hub получает разные допустимые типы медиа, но
 `broadcast_file` в Active Storage с MIME-типом `video/mp2t` и профилем:
 
 - контейнер MPEG-TS;
-- H.264 High@4.1, до 1080p, 25 fps, `gop=25`;
+- H.264 High@4.1, 25 fps, `gop=25`;
+- холст по ориентации исходника (из `metadata.streams` width/height): альбомный —
+  масштаб под высоту 1080 (как раньше); портретный (`height > width`) — холст
+  1080×1920 с `pad`/letterbox;
 - AAC, 48 kHz, 128 kbps;
 - video/audio PTS начинаются с нуля.
 

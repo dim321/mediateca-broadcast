@@ -6,21 +6,51 @@ module Media
   class TsEncoder
     class EncodingError < StandardError; end
 
+    LANDSCAPE_HEIGHT = 1080
+    PORTRAIT_WIDTH = 1080
+    PORTRAIT_HEIGHT = 1920
+
+    LANDSCAPE_VF = "setpts=PTS-STARTPTS,scale=-2:#{LANDSCAPE_HEIGHT}:force_original_aspect_ratio=decrease"
+    PORTRAIT_VF = [
+      "setpts=PTS-STARTPTS",
+      "scale=#{PORTRAIT_WIDTH}:#{PORTRAIT_HEIGHT}:force_original_aspect_ratio=decrease:force_divisible_by=2",
+      "pad=#{PORTRAIT_WIDTH}:#{PORTRAIT_HEIGHT}:(ow-iw)/2:(oh-ih)/2"
+    ].join(",")
+
     class << self
-      def call(input_path, output_path)
-        _stdout, stderr, status = Open3.capture3(*command(input_path, output_path))
+      def call(input_path, output_path, width: nil, height: nil)
+        _stdout, stderr, status = Open3.capture3(*command(input_path, output_path, width:, height:))
 
         return if status.success? && File.exist?(output_path) && File.size(output_path).positive?
 
         raise EncodingError, "ffmpeg failed: #{stderr}"
       end
 
+      # First video stream dimensions from MetadataExtractor payload.
+      def dimensions_from_metadata(metadata)
+        streams = Array(metadata.is_a?(Hash) ? metadata["streams"] : nil)
+        video = streams.find { |stream| stream["codec_type"] == "video" && stream["width"].present? && stream["height"].present? }
+        return [ nil, nil ] unless video
+
+        [ video["width"].to_i, video["height"].to_i ]
+      end
+
+      def portrait_source?(width, height)
+        w = width.to_i
+        h = height.to_i
+        w.positive? && h.positive? && h > w
+      end
+
+      def video_filter(width: nil, height: nil)
+        portrait_source?(width, height) ? PORTRAIT_VF : LANDSCAPE_VF
+      end
+
       private
 
-      def command(input_path, output_path)
+      def command(input_path, output_path, width: nil, height: nil)
         [
           "ffmpeg", "-y", "-i", input_path,
-          "-vf", "setpts=PTS-STARTPTS,scale=-2:1080:force_original_aspect_ratio=decrease",
+          "-vf", video_filter(width:, height:),
           "-r", "25",
           "-c:v", "libx264", "-profile:v", "high", "-level:v", "4.1",
           "-g", "25", "-keyint_min", "25", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
