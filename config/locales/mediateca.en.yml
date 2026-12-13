@@ -993,6 +993,12 @@ en:
       destroy_network_registered: Cannot delete a screen while it is registered on the network.
       destroy_active_order: Cannot delete a screen while an active advertising order targets it.
       destroy_restricted: Cannot delete this screen while related records still exist.
+      screenshot:
+        title: Latest screenshot
+        empty: No screenshot yet.
+        open: Open
+        download: Download
+        captured_at: "Received: %{time}"
 
     agent_commands:
       title: Station commands
