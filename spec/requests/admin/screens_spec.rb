@@ -493,9 +493,11 @@ RSpec.describe "Admin screens", type: :request do
       expect(command.params["upload_url"]).not_to include("evil.example")
 
       token = command.params["upload_url"].split("/uploads/").last
-      put "/api/agent/uploads/#{token}", params: "png-bytes", headers: { "CONTENT_TYPE" => "image/png" }
+      png = Rails.root.join("spec/fixtures/files/1x1.png").binread
+      put "/api/agent/uploads/#{token}", params: png, headers: { "CONTENT_TYPE" => "image/png" }
       expect(response).to have_http_status(:no_content)
-      expect(command.reload.artifact.download).to eq("png-bytes")
+      expect(command.reload.artifact.download.b).to eq(png.b)
+      expect(command.artifact.download.b).to start_with(Agent::StoreArtifact::PNG_MAGIC)
     end
 
 
