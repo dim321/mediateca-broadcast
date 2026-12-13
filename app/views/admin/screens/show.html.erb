@@ -1,4 +1,10 @@
 <% content_for :title, @screen.name %>
+<% content_for :head do %>
+  <%= turbo_stream_from @screen, :screenshot %>
+  <% if @awaiting_screenshot %>
+    <meta http-equiv="refresh" content="2">
+  <% end %>
+<% end %>
 <div class="mb-4">
   <h1 class="text-2xl font-semibold text-gray-900"><%= @screen.name %></h1>
 </div>
@@ -43,6 +49,10 @@
       <dd class="mt-1 text-sm text-gray-900"><%= admin_boolean(@screen.inherit_operating_hours_from_location) %></dd>
     </div>
   </dl>
+</div>
+<div class="mt-6 bg-white border border-gray-200 rounded-lg p-6 max-w-xl">
+  <h2 class="mb-4 text-lg font-medium text-gray-900"><%= t("admin.screens.screenshot.title") %></h2>
+  <%= render "admin/screens/screenshot_preview", screen: @screen, command: @latest_screenshot %>
 </div>
 <div class="mt-6 bg-white border border-gray-200 rounded-lg p-6 max-w-xl">
   <h2 class="mb-4 text-lg font-medium text-gray-900"><%= t("admin.agent_commands.title") %></h2>
