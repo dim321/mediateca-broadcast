@@ -75,30 +75,14 @@ RSpec.describe ServiceThemes::FinalizeNeutralUploadJob do
   end
 
   it "finalizes several ready uploads without leaving orphans", :concurrency do
-    assets = Array.new(6) { asset_with_intent }
-    ready = Queue.new
-    go = Queue.new
-    errors = Queue.new
+    assets = Array.new(max_workers) { asset_with_intent }
 
-    threads = assets.map do |asset|
-      Thread.new do
-        ActiveRecord::Base.connection_pool.with_connection do
-          ready << true
-          go.pop
-          described_class.perform_now(asset.id)
-        rescue StandardError => e
-          errors << e
-        end
-      end
-    end
+    outcomes = map_barrier(assets) { |asset| described_class.perform_now(asset.id) }
 
-    assets.size.times { ready.pop }
-    assets.size.times { go << true }
-    threads.each(&:join)
-
-    expect(Array.new(errors.size) { errors.pop }).to be_empty
+    expect(outcomes.map(&:first)).to all(eq(:ok))
     expect(assets.map(&:reload)).to all(be_content_validated)
     expect(assets.map { |asset| asset.metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY] }).to all(be_nil)
-    expect(theme.neutral_rotation.rotation_items.where(media_asset: assets).count).to eq(6)
+    expect(theme.neutral_rotation.rotation_items.where(media_asset: assets).count).to eq(assets.size)
   end
 end
+
