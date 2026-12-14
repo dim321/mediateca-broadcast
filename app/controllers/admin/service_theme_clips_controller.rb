@@ -4,14 +4,20 @@ module Admin
   class ServiceThemeClipsController < Admin::BaseController
     def create
       theme = ServiceTheme.find(params[:service_theme_id])
+      role = params[:role]
       asset = ServiceThemes::AddClip.call(
         theme: theme,
-        role: params[:role],
+        role: role,
         file: clip_file,
         uploaded_by: Current.user
       )
-      redirect_to admin_media_asset_path(asset), notice: t("admin.service_themes.clip_uploaded"),
-        status: :see_other
+      if role.to_s == "neutral"
+        redirect_to admin_service_theme_path(theme), notice: t("admin.service_themes.neutral_upload_accepted"),
+          status: :see_other
+      else
+        redirect_to admin_media_asset_path(asset), notice: t("admin.service_themes.clip_uploaded"),
+          status: :see_other
+      end
     rescue ArgumentError
       redirect_to admin_service_theme_path(theme), alert: t("admin.service_themes.unknown_role"),
         status: :see_other

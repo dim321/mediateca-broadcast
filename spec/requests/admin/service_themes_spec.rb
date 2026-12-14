@@ -125,7 +125,7 @@ RSpec.describe "Admin service themes", type: :request do
 
       expect(response).to have_http_status(:success)
       document = Nokogiri::HTML(response.body)
-      form = document.at_css(%(form[action="#{admin_service_theme_clips_path(theme)}"]))
+      form = document.at_css("#clip_file_header_start")&.ancestors("form")&.first
       file_input = form.at_css('input[type="file"][name="clip[file]"]')
 
       expect(form["data-controller"]).to eq("clip-upload")
@@ -139,13 +139,31 @@ RSpec.describe "Admin service themes", type: :request do
       )
     end
 
+    it "auto-starts neutral folder uploads without a separate upload button" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
+
+      get admin_service_theme_path(theme)
+
+      document = Nokogiri::HTML(response.body)
+      service_form = document.at_css("#clip_file_header_start")&.ancestors("form")&.first
+      form = document.at_css("#clip_file_neutral")&.ancestors("form")&.first
+
+      expect(service_form["data-clip-upload-auto-start-value"]).to eq("false")
+      expect(service_form.at_css('input[type="submit"]')).to be_present
+      expect(form["data-clip-upload-auto-start-value"]).to eq("true")
+      expect(form["data-clip-upload-success-path-value"]).to eq("/admin/service_themes/\\d+")
+      expect(form.at_css('input[type="submit"]')).to be_nil
+      expect(form.at_css('input[name="role"]')["value"]).to eq("neutral")
+      expect(form.at_css('input[name="clip[content_type]"]')["value"]).to eq("neutral")
+    end
+
     it "points the clip file field at direct upload" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
 
       get admin_service_theme_path(theme)
 
       document = Nokogiri::HTML(response.body)
-      form = document.at_css(%(form[action="#{admin_service_theme_clips_path(theme)}"]))
+      form = document.at_css("#clip_file_header_start")&.ancestors("form")&.first
       file_input = form.at_css('input[type="file"][name="clip[file]"]')
 
       expect(file_input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
@@ -158,7 +176,7 @@ RSpec.describe "Admin service themes", type: :request do
       get admin_service_theme_path(theme)
 
       document = Nokogiri::HTML(response.body)
-      form = document.at_css(%(form[action="#{admin_service_theme_clips_path(theme)}"]))
+      form = document.at_css("#clip_file_header_start")&.ancestors("form")&.first
       file_input = form.at_css('input[type="file"][name="clip[file]"]')
       file_label = form.at_css('label[for="clip_file_header_start"]')
       hint = I18n.t("admin.service_themes.upload_multiple_hint")
@@ -194,6 +212,29 @@ RSpec.describe "Admin service themes", type: :request do
         content_type: "service",
         visibility: "network",
         organization: operator_org
+      )
+    end
+
+    it "accepts a neutral upload and stays on the theme until processing finishes" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
+      video = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+
+      expect {
+        post admin_service_theme_clips_path(theme), params: { role: "neutral", clip: { file: video } }
+      }.to change(MediaAsset, :count).by(1)
+        .and not_change { theme.neutral_rotation.rotation_items.count }
+
+      asset = MediaAsset.last
+      expect(response).to redirect_to(admin_service_theme_path(theme))
+      expect(flash[:notice]).to eq(I18n.t("admin.service_themes.neutral_upload_accepted"))
+      expect(asset).to have_attributes(
+        content_type: "neutral",
+        visibility: "network",
+        organization: operator_org
+      )
+      expect(asset.metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY]).to include(
+        "theme_id" => theme.id,
+        "role" => "neutral"
       )
     end
 

@@ -9,6 +9,8 @@ const STATUS_KEY = "clip-upload-status"
 // One selected file keeps the normal form submit: multipart, or ActiveStorage
 // direct upload when the file field has data-direct-upload-url.
 // Two or more files start storage together, as soon as they are selected.
+// With autoStart (neutral theme folder), any selection of 1–20 files starts
+// storage and posts immediately — no separate Upload click.
 // Each file then posts its own signed blob id. One failure does not cancel the rest.
 export default class extends Controller {
   static targets = [ "input", "status", "submit" ]
@@ -16,6 +18,8 @@ export default class extends Controller {
     maxFiles: { type: Number, default: 20 },
     fileParam: { type: String, default: "clip[file]" },
     surface: { type: String, default: "admin" },
+    autoStart: { type: Boolean, default: false },
+    successPath: { type: String, default: "" },
     progress: String,
     tooMany: String,
     batchDone: String,
@@ -52,6 +56,12 @@ export default class extends Controller {
       return
     }
 
+    if (this.autoStartValue) {
+      if (files.length === 0) return
+      this.finishBatch(files)
+      return
+    }
+
     if (files.length < 2) {
       this.dropBatch()
       if (files.length === 1) this.clearStatus()
@@ -77,6 +87,12 @@ export default class extends Controller {
       return
     }
 
+    if (this.autoStartValue) {
+      event.preventDefault()
+      await this.finishBatch(files)
+      return
+    }
+
     // One file: multipart stays a Turbo submit. Direct upload is claimed by
     // ActiveStorage's capture listener, which replaces the file with a signed id.
     if (files.length === 1) return
@@ -92,6 +108,12 @@ export default class extends Controller {
     if (files.length > this.maxFilesValue) {
       this.inputTarget.value = ""
       this.showStatus(this.tooManyValue, "error")
+      return
+    }
+
+    if (this.autoStartValue) {
+      if (files.length === 0) return
+      this.finishBatch(files)
       return
     }
 
@@ -242,6 +264,14 @@ export default class extends Controller {
       return false
     }
 
+    if (this.successPathValue) {
+      try {
+        return new RegExp(this.successPathValue).test(pathname)
+      } catch {
+        return false
+      }
+    }
+
     if (this.surfaceValue === "cabinet") return CABINET_SUCCESS_PATH.test(pathname)
     return ADMIN_SUCCESS_PATH.test(pathname)
   }
@@ -383,7 +413,8 @@ export function installClipUploadDirectUploadGate() {
     if (!input) return
 
     const count = input.files?.length || 0
-    if (count < 2) return
+    const autoStart = form.dataset.clipUploadAutoStartValue === "true"
+    if (count < 2 && !autoStart) return
 
     event.preventDefault()
     event.stopImmediatePropagation()

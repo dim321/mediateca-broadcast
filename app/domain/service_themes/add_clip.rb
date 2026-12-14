@@ -44,8 +44,20 @@ module ServiceThemes
         organization: theme.organization,
         uploaded_by: uploaded_by,
         content_type: ServiceTheme.content_type_for_role(role) || :service,
-        visibility: :network
+        visibility: :network,
+        metadata: auto_place_metadata
       ).tap { |asset| attach_file(asset) }
+    end
+
+    def auto_place_metadata
+      return {} unless role.to_sym == :neutral
+
+      {
+        FinalizeNeutralUpload::INTENT_KEY => {
+          "theme_id" => theme.id,
+          "role" => "neutral"
+        }
+      }
     end
 
     # Multipart sends an uploaded file. Direct upload sends the blob signed id

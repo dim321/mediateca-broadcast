@@ -165,6 +165,7 @@ class MediaAsset < ApplicationRecord
 
   after_update_commit :broadcast_card_refresh, if: :should_broadcast_card_refresh?
   after_update_commit :enqueue_service_rotation_regen, if: :became_ready_service_clip?
+  after_update_commit :finalize_neutral_theme_upload, if: :should_finalize_neutral_theme_upload?
 
   def display_duration
     return nil if duration_seconds.blank?
@@ -226,6 +227,19 @@ class MediaAsset < ApplicationRecord
 
   def enqueue_service_rotation_regen
     rotations.distinct.find_each { |rotation| Playlists::EnqueueRegen.from_rotation(rotation) }
+  end
+
+  def should_finalize_neutral_theme_upload?
+    return false unless saved_change_to_processing_status?
+    return false unless ready?
+    return false unless content_type_neutral?
+    return false unless metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY].present?
+
+    broadcast_ready?
+  end
+
+  def finalize_neutral_theme_upload
+    ServiceThemes::FinalizeNeutralUpload.call(media_asset: self)
   end
 
   def should_broadcast_card_refresh?
