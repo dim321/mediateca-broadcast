@@ -47,7 +47,7 @@ RSpec.describe ServiceThemes::FinalizeNeutralUpload do
       [ operator, :media_library ],
       hash_including(
         target: ActionView::RecordIdentifier.dom_id(theme.neutral_rotation, :clips),
-        html: a_string_including(admin_media_asset_path(asset))
+        html: a_string_including("/admin/media_assets/#{asset.id}")
       )
     )
   end

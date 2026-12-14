@@ -130,11 +130,9 @@ RSpec.describe "Admin service themes", type: :request do
 
       expect(form["data-controller"]).to eq("clip-upload")
       expect(form["data-clip-upload-max-files-value"]).to eq("20")
-      expect(form["data-clip-upload-auto-start-value"]).to eq("false")
       expect(form["data-action"]).to include("submit->clip-upload#submit")
       expect(file_input["multiple"]).to eq("multiple")
       expect(file_input["data-clip-upload-target"]).to eq("input")
-      expect(form.at_css('input[type="submit"]')).to be_present
       expect(response.body).to include(
         I18n.t("admin.service_themes.upload_progress"),
         I18n.t("admin.service_themes.upload_too_many")
@@ -147,8 +145,11 @@ RSpec.describe "Admin service themes", type: :request do
       get admin_service_theme_path(theme)
 
       document = Nokogiri::HTML(response.body)
+      service_form = document.at_css("#clip_file_header_start")&.ancestors("form")&.first
       form = document.at_css("#clip_file_neutral")&.ancestors("form")&.first
 
+      expect(service_form["data-clip-upload-auto-start-value"]).to eq("false")
+      expect(service_form.at_css('input[type="submit"]')).to be_present
       expect(form["data-clip-upload-auto-start-value"]).to eq("true")
       expect(form["data-clip-upload-success-path-value"]).to eq("/admin/service_themes/\\d+")
       expect(form.at_css('input[type="submit"]')).to be_nil

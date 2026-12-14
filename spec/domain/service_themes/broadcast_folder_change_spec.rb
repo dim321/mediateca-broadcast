@@ -31,7 +31,7 @@ RSpec.describe ServiceThemes::BroadcastFolderChange do
       [ operator, :media_library ],
       hash_including(
         target: ActionView::RecordIdentifier.dom_id(theme.neutral_rotation, :clips),
-        html: a_string_including(admin_media_asset_path(asset))
+        html: a_string_including("/admin/media_assets/#{asset.id}")
       )
     )
     expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(
@@ -60,7 +60,7 @@ RSpec.describe ServiceThemes::BroadcastFolderChange do
       [ operator, :media_library ],
       hash_including(
         target: ActionView::RecordIdentifier.dom_id(theme.neutral_rotation, :clip_rows),
-        html: a_string_including(admin_service_theme_clip_path(theme, item))
+        html: a_string_including("/admin/service_themes/#{theme.id}/clips/#{item.id}")
       )
     )
   end
