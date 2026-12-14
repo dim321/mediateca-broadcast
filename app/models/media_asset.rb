@@ -103,6 +103,7 @@ class MediaAsset < ApplicationRecord
     "video/mpeg" => "video",
     "video/mpg" => "video",
     "video/x-mpeg" => "video",
+    "video/quicktime" => "video",
     "image/png" => "image",
     "image/jpeg" => "image",
     "image/jpg" => "image",

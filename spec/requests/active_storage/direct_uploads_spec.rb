@@ -60,6 +60,16 @@ RSpec.describe "Active Storage direct uploads", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
   end
 
+  it "presigns a QuickTime MOV" do
+    sign_in_as(create(:user))
+
+    expect { post_blob(blob_params.merge(filename: "clip.mov", content_type: "video/quicktime")) }
+      .to change(ActiveStorage::Blob, :count).by(1)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig("direct_upload", "headers", "Content-Type")).to eq("video/quicktime")
+  end
+
   it "does not presign an unsupported content type" do
     sign_in_as(create(:user))
 

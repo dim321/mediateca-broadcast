@@ -184,6 +184,7 @@ RSpec.describe "MediaAssets", type: :request do
       expect(input["data-clip-upload-target"]).to eq("input")
       expect(input["data-action"]).to include("change->clip-upload#validateSelection")
       expect(input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
+      expect(input["accept"]).to include("video/quicktime", ".mov")
       expect(response.body).to include("@rails/activestorage")
     end
 
@@ -205,6 +206,32 @@ RSpec.describe "MediaAssets", type: :request do
       expect(response).to redirect_to(media_assets_path)
       expect(asset.file.blob).to eq(blob)
       expect(asset).to have_attributes(content_type: "own", visibility: "organization", content_kind: "image")
+    end
+
+    it "creates a video asset from a QuickTime MOV blob" do
+      body = "quicktime-bytes"
+      blob = direct_upload_blob(
+        filename: "clip.mov",
+        byte_size: body.bytesize,
+        content_type: "video/quicktime",
+        body: body
+      )
+
+      expect do
+        post media_assets_path, params: {
+          media_asset: {
+            file: blob.signed_id,
+            content_type: "own",
+            visibility: "organization"
+          }
+        }
+      end.to change(MediaAsset, :count).by(1).and not_change(ActiveStorage::Blob, :count)
+
+      asset = MediaAsset.last
+      expect(response).to redirect_to(media_assets_path)
+      expect(asset.file.blob).to eq(blob)
+      expect(asset.file.filename.to_s).to eq("clip.mov")
+      expect(asset).to have_attributes(content_kind: "video", content_type: "own")
     end
 
     it "rejects a direct-uploaded blob over the size limit" do

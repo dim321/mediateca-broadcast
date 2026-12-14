@@ -55,7 +55,7 @@ RSpec.describe ServiceTheme, type: :model do
     expect(theme).to be_accepts_content_kind("video")
     expect(theme).not_to be_accepts_content_kind("audio")
     expect(theme).not_to be_accepts_content_kind("image")
-    expect(theme.file_accept).to include("video/mp4")
+    expect(theme.file_accept).to include("video/mp4", "video/quicktime", ".mov")
     expect(theme.file_accept).not_to include("audio/")
   end
 
