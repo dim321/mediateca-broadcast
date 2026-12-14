@@ -79,14 +79,14 @@ RSpec.describe ServiceThemes::FinalizeNeutralUpload do
     expect(asset.reload.metadata[described_class::INTENT_KEY]).to be_present
   end
 
-  it "keeps the intent when place fails so a later retry can finish" do
+  it "keeps the intent and re-raises when place hits a uniqueness race" do
     asset = asset_with_intent
     allow(ServiceThemes::PlaceValidatedClip).to receive(:call)
-      .and_raise(ActiveRecord::RecordInvalid.new(RotationItem.new))
+      .and_raise(ActiveRecord::RecordNotUnique, "duplicate key")
 
     expect {
       described_class.call(media_asset: asset)
-    }.not_to change(RotationItem, :count)
+    }.to raise_error(ActiveRecord::RecordNotUnique)
 
     asset.reload
     expect(asset).not_to be_content_validated

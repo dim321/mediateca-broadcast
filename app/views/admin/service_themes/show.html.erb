@@ -1,9 +1,6 @@
 <% content_for :title, @service_theme.name %>
 <% content_for :head do %>
   <%= turbo_stream_from @service_theme.organization, :media_library %>
-  <% if @service_theme.processing_clips? %>
-    <meta http-equiv="refresh" content="2">
-  <% end %>
 <% end %>
 
 <div class="mb-4">

@@ -4,9 +4,9 @@ module ServiceThemes
   # After a neutral-folder upload finishes processing, mark the asset verified
   # and place it into the theme folder, then refresh the admin show page.
   #
-  # Parallel multi-file uploads share one atomic claim+place transaction.
-  # Claiming the intent before place used to leave ready-but-unverified orphans
-  # when two creates raced on rotation_items (rotation_id, position).
+  # Claim+validate+place share one locked transaction. Callers that need
+  # durability under parallel uploads should go through FinalizeNeutralUploadJob
+  # so transient lock/ready failures retry instead of leaving orphans.
   class FinalizeNeutralUpload < BaseService
     INTENT_KEY = "service_theme_auto_place"
 
@@ -31,7 +31,9 @@ module ServiceThemes
         notice: I18n.t("admin.service_themes.clip_placed")
       )
       item
-    rescue MediaAssets::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, ArgumentError => e
+    rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, ActiveRecord::Deadlocked
+      raise
+    rescue MediaAssets::Error, ArgumentError => e
       Rails.logger.info("Neutral auto-place skipped for MediaAsset##{media_asset.id}: #{e.message}")
       nil
     end

@@ -146,7 +146,7 @@ RSpec.describe MediaAsset, type: :model do
 
     before { allow(ProcessMediaMetadataJob).to receive(:perform_later) }
 
-    it "finalizes a neutral upload when processing becomes ready" do
+    it "enqueues finalize when processing becomes ready" do
       asset = create(:media_asset, :with_mp4_file, :with_broadcast_ts,
         organization: organization,
         content_type: "neutral",
@@ -165,7 +165,9 @@ RSpec.describe MediaAsset, type: :model do
 
       expect {
         asset.update!(processing_status: :ready, duration_seconds: 12)
-      }.to change(RotationItem, :count).by(1)
+      }.to have_enqueued_job(ServiceThemes::FinalizeNeutralUploadJob).with(asset.id)
+
+      perform_enqueued_jobs only: ServiceThemes::FinalizeNeutralUploadJob
 
       expect(asset.reload).to be_content_validated
       expect(theme.neutral_rotation.rotation_items.find_by(media_asset: asset)).to be_present
