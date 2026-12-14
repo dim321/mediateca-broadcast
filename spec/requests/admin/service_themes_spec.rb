@@ -418,7 +418,7 @@ RSpec.describe "Admin service themes", type: :request do
       expect(response.body).not_to include(%(value="#{asset.id}"))
     end
 
-    it "appends another clip so only the new row can animate in" do
+    it "replaces the folder list so parallel places cannot drop an earlier row" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
       first = create(:media_asset, :ready, :with_mp4_file, :content_validated,
         organization: operator_org, content_type: :service, visibility: :network)
@@ -432,11 +432,11 @@ RSpec.describe "Admin service themes", type: :request do
 
       item = theme.welcome_rotation.rotation_items.find_by!(media_asset: asset)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(%(action="append"))
-      expect(response.body).to include(%(target="#{ActionView::RecordIdentifier.dom_id(theme.welcome_rotation, :clip_rows)}"))
+      expect(response.body).to include(%(action="replace"))
+      expect(response.body).to include(%(target="#{ActionView::RecordIdentifier.dom_id(theme.welcome_rotation, :clips)}"))
       expect(response.body).to include(admin_service_theme_clip_path(theme, item))
+      expect(response.body).to include(admin_media_asset_path(first))
       expect(response.body).to include('data-animate="enter"')
-      expect(response.body).not_to include(admin_media_asset_path(first))
     end
 
     it "shows a remove-from-folder button beside each clip" do

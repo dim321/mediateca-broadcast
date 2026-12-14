@@ -43,7 +43,7 @@ RSpec.describe ServiceThemes::BroadcastFolderChange do
     )
   end
 
-  it "appends a row when the folder already has clips" do
+  it "replaces the whole folder list when another clip arrives" do
     first = create(:media_asset, :ready, :with_mp4_file, :content_validated,
       organization: operator, content_type: "neutral", visibility: "network", uploaded_by: user)
     theme.neutral_rotation.rotation_items.create!(media_asset: first)
@@ -56,12 +56,15 @@ RSpec.describe ServiceThemes::BroadcastFolderChange do
       notice: I18n.t("admin.service_themes.clip_placed")
     )
 
-    expect(Turbo::StreamsChannel).to have_received(:broadcast_append_to).with(
+    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(
       [ operator, :media_library ],
       hash_including(
-        target: ActionView::RecordIdentifier.dom_id(theme.neutral_rotation, :clip_rows),
-        html: a_string_including("/admin/service_themes/#{theme.id}/clips/#{item.id}")
+        target: ActionView::RecordIdentifier.dom_id(theme.neutral_rotation, :clips),
+        html: a_string_including("/admin/media_assets/#{asset.id}")
+          .and(a_string_including("/admin/media_assets/#{first.id}"))
       )
     )
+    expect(Turbo::StreamsChannel).not_to have_received(:broadcast_append_to)
   end
 end
+

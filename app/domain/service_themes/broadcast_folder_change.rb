@@ -31,22 +31,15 @@ module ServiceThemes
     def broadcast_folder_list
       if removed_item
         Turbo::StreamsChannel.broadcast_remove_to(stream_name, target: dom_id(removed_item))
-      elsif added_item && rotation.rotation_items.one?
+      else
+        # Always replace the whole folder. Parallel auto-places used to race on
+        # ".one? → replace vs append", so a later replace could drop an earlier row.
         Turbo::StreamsChannel.broadcast_replace_to(
           stream_name,
           target: dom_id(rotation, :clips),
           html: render_admin(
             partial: "admin/service_themes/folder_clips",
             locals: { service_theme: theme, rotation: rotation, entering: added_item }
-          )
-        )
-      else
-        Turbo::StreamsChannel.broadcast_append_to(
-          stream_name,
-          target: dom_id(rotation, :clip_rows),
-          html: render_admin(
-            partial: "admin/service_themes/folder_clip_row",
-            locals: { service_theme: theme, item: added_item, animate: true }
           )
         )
       end

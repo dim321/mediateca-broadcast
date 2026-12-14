@@ -83,17 +83,11 @@ module Admin
     def folder_list_stream(theme, rotation, added_item:, removed_item:)
       if removed_item
         turbo_stream.remove(helpers.dom_id(removed_item))
-      elsif added_item && rotation.rotation_items.one?
+      else
         turbo_stream.replace(
           helpers.dom_id(rotation, :clips),
           partial: "admin/service_themes/folder_clips",
           locals: { service_theme: theme, rotation: rotation, entering: added_item }
-        )
-      else
-        turbo_stream.append(
-          helpers.dom_id(rotation, :clip_rows),
-          partial: "admin/service_themes/folder_clip_row",
-          locals: { service_theme: theme, item: added_item, animate: true }
         )
       end
     end

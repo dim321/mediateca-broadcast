@@ -16,10 +16,14 @@ module ServiceThemes
       end
       raise MediaAssets::Error, I18n.t("media_assets.content_validation.not_validated") unless placeable?
 
-      item = rotation.rotation_items.create!(
-        media_asset: media_asset,
-        display_duration_seconds: media_asset.duration_seconds
-      )
+      # Serialize creates so assign_position cannot collide on (rotation_id, position)
+      # when several neutral uploads finish processing at once.
+      item = rotation.with_lock do
+        rotation.rotation_items.create!(
+          media_asset: media_asset,
+          display_duration_seconds: media_asset.duration_seconds
+        )
+      end
       Playlists::EnqueueRegen.from_rotation(rotation)
       item
     end

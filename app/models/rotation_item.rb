@@ -49,6 +49,8 @@ class RotationItem < ApplicationRecord
   def assign_position
     return if position.present? && position.positive?
 
+    # Concurrent creates must wrap create! in rotation.with_lock (see PlaceValidatedClip):
+    # locking only here releases before INSERT and still races on (rotation_id, position).
     max = rotation.rotation_items.maximum(:position)
     self.position = max.to_i + 1
   end
