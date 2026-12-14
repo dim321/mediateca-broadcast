@@ -51,23 +51,27 @@ RSpec.describe ServiceThemes::FinalizeNeutralUploadJob do
       metadata: {
         ServiceThemes::FinalizeNeutralUpload::INTENT_KEY => { "theme_id" => theme.id, "role" => "neutral" }
       })
+    clear_enqueued_jobs
 
+    # retry_on swallows the exception on perform_now and re-enqueues the job
     expect {
       described_class.perform_now(asset.id)
-    }.to raise_error(ServiceThemes::FinalizeNeutralUploadJob::NotReadyYet)
+    }.to have_enqueued_job(described_class).with(asset.id)
 
-    expect(asset.reload.metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY]).to be_present
+    asset.reload
+    expect(asset.metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY]).to be_present
     expect(asset).not_to be_content_validated
   end
 
   it "retries when place fails so a later attempt can finish" do
     asset = asset_with_intent
+    clear_enqueued_jobs
     allow(ServiceThemes::PlaceValidatedClip).to receive(:call)
       .and_raise(ActiveRecord::RecordNotUnique, "duplicate key")
 
     expect {
       described_class.perform_now(asset.id)
-    }.to raise_error(ActiveRecord::RecordNotUnique)
+    }.to have_enqueued_job(described_class).with(asset.id)
 
     asset.reload
     expect(asset.metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY]).to be_present
@@ -85,4 +89,3 @@ RSpec.describe ServiceThemes::FinalizeNeutralUploadJob do
     expect(theme.neutral_rotation.rotation_items.where(media_asset: assets).count).to eq(assets.size)
   end
 end
-

@@ -107,4 +107,3 @@ RSpec.describe ServiceThemes::FinalizeNeutralUpload do
     expect(theme.neutral_rotation.rotation_items.where(media_asset: assets).count).to eq(assets.size)
   end
 end
-
