@@ -517,10 +517,11 @@ RSpec.describe "Admin service themes", type: :request do
       expect(response.body).to include(ActionView::RecordIdentifier.dom_id(asset, :duration))
       expect(response.body).not_to include(MediaAsset.human_attribute_name(:processing_status))
       expect(response.body).to include("turbo-cable-stream-source")
-      expect(response.body).to include('http-equiv="refresh"')
+      # Full-page meta refresh used to abort in-flight multi-file DirectUploads.
+      expect(response.body).not_to include('http-equiv="refresh"')
     end
 
-    it "stops auto-refresh when every clip is ready" do
+    it "does not full-page refresh while clips process — Turbo Streams update the folder" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Салон")
       asset = create(:media_asset, :with_mp4_file, :ready, :content_validated, content_type: :service, organization: operator_org)
       theme.welcome_rotation.rotation_items.create!(media_asset: asset)
@@ -528,6 +529,7 @@ RSpec.describe "Admin service themes", type: :request do
       get admin_service_theme_path(theme)
 
       expect(response).to have_http_status(:success)
+      expect(response.body).to include("turbo-cable-stream-source")
       expect(response.body).not_to include('http-equiv="refresh"')
     end
 

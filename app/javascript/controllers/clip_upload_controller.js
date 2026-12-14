@@ -12,6 +12,9 @@ const STATUS_KEY = "clip-upload-status"
 // With autoStart (neutral theme folder), any selection of 1–20 files starts
 // storage and posts immediately — no separate Upload click.
 // Each file then posts its own signed blob id. One failure does not cancel the rest.
+//
+// In-flight batches survive Stimulus disconnect (Turbo Stream / page refresh):
+// generation stays stable while #posting, and POSTs use a captured endpoint.
 export default class extends Controller {
   static targets = [ "input", "status", "submit" ]
   static values = {
@@ -39,8 +42,12 @@ export default class extends Controller {
   }
 
   disconnect() {
-    this.#generation += 1
-    this.#batch = null
+    // Do not invalidate an in-flight batch: a Turbo replace or full-page refresh
+    // used to bump generation and drop already-signed blobs before POST.
+    if (!this.#posting) {
+      this.#generation += 1
+      this.#batch = null
+    }
     this.element.removeEventListener("clip-upload:batch", this.boundBatch)
   }
 
@@ -129,7 +136,7 @@ export default class extends Controller {
     let settled = 0
     let failed = 0
     const uploads = files.map(file => this.uploadToStorage(file).then(signedId => {
-      if (generation !== this.#generation || !this.element.isConnected) {
+      if (generation !== this.#generation) {
         return { signedId: null, ignored: true }
       }
 
@@ -148,6 +155,7 @@ export default class extends Controller {
 
     this.#posting = true
     const fields = this.snapshotFields()
+    const endpoint = this.snapshotEndpoint()
     this.setBusy(true)
 
     let batch = null
@@ -156,8 +164,9 @@ export default class extends Controller {
       batch = pending.batch
       // Each file posts its signed id as soon as its own PUT finishes.
       // A slow or failed file does not hold the others.
-      const results = await Promise.all(pending.uploads.map(upload => this.postWhenReady(upload, fields, batch)))
-      if (this.batchStale(batch) || !this.element.isConnected) return
+      const results = await Promise.all(
+        pending.uploads.map(upload => this.postWhenReady(upload, fields, batch, endpoint))
+      )
 
       const settled = results.filter(result => !result.ignored)
       if (settled.length === 0) return
@@ -165,11 +174,10 @@ export default class extends Controller {
       this.showSummary(settled)
     } finally {
       this.#posting = false
-      if (!this.element.isConnected) return
 
       if (!this.batchStale(batch)) {
         this.#batch = null
-        if (this.hasInputTarget) this.inputTarget.value = ""
+        if (this.hasInputTarget && this.element.isConnected) this.inputTarget.value = ""
       }
       this.setBusy(false)
       this.navigateIfNeeded()
@@ -189,32 +197,32 @@ export default class extends Controller {
     return { batch, uploads: batch.uploads }
   }
 
-  async postWhenReady(upload, fields, batch) {
+  async postWhenReady(upload, fields, batch, endpoint) {
     const item = await upload
-    if (!this.element.isConnected || this.batchStale(batch)) return { ok: false, ignored: true }
+    if (this.batchStale(batch)) return { ok: false, ignored: true }
 
-    return this.postStored(item, fields)
+    return this.postStored(item, fields, endpoint)
   }
 
   batchStale(batch) {
     return Boolean(batch) && batch.generation !== this.#generation
   }
 
-  async postStored(item, fields) {
+  async postStored(item, fields, endpoint) {
     if (!item || item.ignored || !item.signedId) return { ok: false }
 
     try {
-      const response = await fetch(this.element.action, {
-        method: this.element.method || "post",
-        body: this.buildFormData(item.signedId, fields),
+      const response = await fetch(endpoint.action, {
+        method: endpoint.method,
+        body: this.buildFormData(item.signedId, fields, endpoint.fileParam),
         credentials: "same-origin",
         headers: {
           Accept: "text/html, application/xhtml+xml",
-          "X-CSRF-Token": this.csrfToken()
+          "X-CSRF-Token": endpoint.csrf
         }
       })
 
-      return { ok: response.ok && this.matchesSuccess(response.url || "") }
+      return { ok: response.ok && this.matchesSuccess(response.url || "", endpoint) }
     } catch {
       return { ok: false }
     }
@@ -236,6 +244,17 @@ export default class extends Controller {
     })
   }
 
+  snapshotEndpoint() {
+    return {
+      action: this.element.action,
+      method: this.element.method || "post",
+      csrf: this.csrfToken(),
+      fileParam: this.fileParamValue,
+      successPath: this.successPathValue,
+      surface: this.surfaceValue
+    }
+  }
+
   snapshotFields() {
     const fields = []
     const fileParam = this.fileParamValue
@@ -248,15 +267,15 @@ export default class extends Controller {
     return fields
   }
 
-  buildFormData(file, fields) {
+  buildFormData(file, fields, fileParam = this.fileParamValue) {
     const body = new FormData()
 
     for (const [ key, value ] of fields) body.append(key, value)
-    body.set(this.fileParamValue, file)
+    body.set(fileParam, file)
     return body
   }
 
-  matchesSuccess(url) {
+  matchesSuccess(url, endpoint = null) {
     let pathname = ""
     try {
       pathname = new URL(url, window.location.origin).pathname
@@ -264,15 +283,18 @@ export default class extends Controller {
       return false
     }
 
-    if (this.successPathValue) {
+    const successPath = endpoint?.successPath ?? this.successPathValue
+    const surface = endpoint?.surface ?? this.surfaceValue
+
+    if (successPath) {
       try {
-        return new RegExp(this.successPathValue).test(pathname)
+        return new RegExp(successPath).test(pathname)
       } catch {
         return false
       }
     }
 
-    if (this.surfaceValue === "cabinet") return CABINET_SUCCESS_PATH.test(pathname)
+    if (surface === "cabinet") return CABINET_SUCCESS_PATH.test(pathname)
     return ADMIN_SUCCESS_PATH.test(pathname)
   }
 
@@ -355,7 +377,7 @@ export default class extends Controller {
   setBusy(busy) {
     if (this.hasSubmitTarget) this.submitTarget.disabled = busy
     if (this.hasInputTarget) this.inputTarget.disabled = busy
-    this.element.setAttribute("aria-busy", busy ? "true" : "false")
+    if (this.element.isConnected) this.element.setAttribute("aria-busy", busy ? "true" : "false")
   }
 
   showStatus(message, tone = "progress") {

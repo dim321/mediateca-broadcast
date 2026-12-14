@@ -79,14 +79,14 @@ RSpec.describe ServiceThemes::FinalizeNeutralUpload do
     expect(asset.reload.metadata[described_class::INTENT_KEY]).to be_present
   end
 
-  it "keeps the intent when place fails so a later retry can finish" do
+  it "keeps the intent and re-raises when place hits a uniqueness race" do
     asset = asset_with_intent
     allow(ServiceThemes::PlaceValidatedClip).to receive(:call)
-      .and_raise(ActiveRecord::RecordInvalid.new(RotationItem.new))
+      .and_raise(ActiveRecord::RecordNotUnique, "duplicate key")
 
     expect {
       described_class.call(media_asset: asset)
-    }.not_to change(RotationItem, :count)
+    }.to raise_error(ActiveRecord::RecordNotUnique)
 
     asset.reload
     expect(asset).not_to be_content_validated
@@ -94,34 +94,16 @@ RSpec.describe ServiceThemes::FinalizeNeutralUpload do
   end
 
   it "finalizes several ready uploads into the same folder without orphans", :concurrency do
-    assets = Array.new(6) { asset_with_intent }
+    assets = Array.new(max_workers) { asset_with_intent }
     allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
     allow(Turbo::StreamsChannel).to receive(:broadcast_append_to)
     allow(Turbo::StreamsChannel).to receive(:broadcast_remove_to)
 
-    ready = Queue.new
-    go = Queue.new
-    errors = Queue.new
+    outcomes = map_barrier(assets) { |asset| described_class.call(media_asset: asset) }
 
-    threads = assets.map do |asset|
-      Thread.new do
-        ActiveRecord::Base.connection_pool.with_connection do
-          ready << true
-          go.pop
-          described_class.call(media_asset: asset)
-        rescue StandardError => e
-          errors << e
-        end
-      end
-    end
-
-    assets.size.times { ready.pop }
-    assets.size.times { go << true }
-    threads.each(&:join)
-
-    expect(Array.new(errors.size) { errors.pop }).to be_empty
+    expect(outcomes.map(&:first)).to all(eq(:ok))
     expect(assets.map(&:reload)).to all(be_content_validated)
     expect(assets.map { |asset| asset.metadata[described_class::INTENT_KEY] }).to all(be_nil)
-    expect(theme.neutral_rotation.rotation_items.where(media_asset: assets).count).to eq(6)
+    expect(theme.neutral_rotation.rotation_items.where(media_asset: assets).count).to eq(assets.size)
   end
 end

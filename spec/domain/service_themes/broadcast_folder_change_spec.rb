@@ -67,4 +67,3 @@ RSpec.describe ServiceThemes::BroadcastFolderChange do
     expect(Turbo::StreamsChannel).not_to have_received(:broadcast_append_to)
   end
 end
-
