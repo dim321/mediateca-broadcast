@@ -1092,7 +1092,8 @@ en:
       clip_not_in_folder: This clip is not in this theme's folders.
       clip_placed: Clip added to the folder
       clip_removed: Clip removed from the folder.
-      clip_uploaded: Clip added to the folder.
+      clip_uploaded: Clip uploaded.
+      neutral_upload_accepted: Clip uploaded. After processing it will be verified and added to the folder.
       created: Service theme created.
       destroy_confirm: Delete this theme and its service rotations?
       destroy_restricted: Cannot delete a theme while a broadcast portrait uses it.

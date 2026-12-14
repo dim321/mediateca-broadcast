@@ -139,6 +139,39 @@ RSpec.describe MediaAsset, type: :model do
     end
   end
 
+  describe "neutral theme auto-place" do
+    let(:organization) { create(:organization, :operator) }
+    let(:user) { create(:user, :manager, organization: organization) }
+    let(:theme) { ServiceThemes::Create.call(organization: organization, name: "Салон") }
+
+    before { allow(ProcessMediaMetadataJob).to receive(:perform_later) }
+
+    it "finalizes a neutral upload when processing becomes ready" do
+      asset = create(:media_asset, :with_mp4_file, :with_broadcast_ts,
+        organization: organization,
+        content_type: "neutral",
+        visibility: "network",
+        uploaded_by: user,
+        processing_status: :processing,
+        metadata: {
+          ServiceThemes::FinalizeNeutralUpload::INTENT_KEY => {
+            "theme_id" => theme.id,
+            "role" => "neutral"
+          }
+        })
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+      allow(Turbo::StreamsChannel).to receive(:broadcast_append_to)
+      allow(Turbo::StreamsChannel).to receive(:broadcast_remove_to)
+
+      expect {
+        asset.update!(processing_status: :ready, duration_seconds: 12)
+      }.to change(RotationItem, :count).by(1)
+
+      expect(asset.reload).to be_content_validated
+      expect(theme.neutral_rotation.rotation_items.find_by(media_asset: asset)).to be_present
+    end
+  end
+
   describe "processing flash broadcast" do
     let(:organization) { create(:organization) }
 

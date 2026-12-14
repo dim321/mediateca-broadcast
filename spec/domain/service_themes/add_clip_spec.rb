@@ -41,6 +41,17 @@ RSpec.describe ServiceThemes::AddClip do
     asset = described_class.call(theme: theme, role: :neutral, file: video_file, uploaded_by: user)
 
     expect(asset).to have_attributes(content_type: "neutral", visibility: "network", organization: operator)
+    expect(asset.metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY]).to eq(
+      "theme_id" => theme.id,
+      "role" => "neutral"
+    )
+    expect(theme.neutral_rotation.rotation_items.find_by(media_asset: asset)).to be_nil
+  end
+
+  it "does not stash an auto-place intent for service folders" do
+    asset = described_class.call(theme: theme, role: :welcome, file: video_file, uploaded_by: user)
+
+    expect(asset.metadata[ServiceThemes::FinalizeNeutralUpload::INTENT_KEY]).to be_nil
   end
 
   it "rejects an image or audio file on a video theme" do
