@@ -20,6 +20,7 @@ RSpec.configure do |config|
       broadcast_point_group_memberships
       broadcast_point_groups
       rotation_items
+      service_themes
       rotations
       media_assets
       users
