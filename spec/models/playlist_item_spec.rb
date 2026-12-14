@@ -95,10 +95,12 @@ RSpec.describe PlaylistItem, type: :model do
       expect { item.destroy! }.to change(PlaylistItemScreen, :count).by(-1)
     end
 
-    it "restricts destroying a media asset referenced by a playlist item" do
+    it "drops the item when the media asset is destroyed and keeps the playlist" do
       item = create(:playlist_item)
+      playlist = item.playlist
 
-      expect { item.media_asset.destroy! }.to raise_error(ActiveRecord::DeleteRestrictionError)
+      expect { item.media_asset.destroy! }.to change(described_class, :count).by(-1)
+      expect(Playlist.exists?(playlist.id)).to be true
     end
   end
 end

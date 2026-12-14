@@ -228,4 +228,100 @@ RSpec.describe MediaAsset, type: :model do
       )
     end
   end
+
+  describe "destroy" do
+    it "removes rotation items and keeps the rotation and its other clips" do
+      asset = create(:media_asset, :ready, :content_validated, :with_png_file)
+      rotation = create(:rotation, organization: asset.organization)
+      item = create(:rotation_item, rotation: rotation, media_asset: asset)
+      sibling_asset = create(:media_asset, :ready, :content_validated, :with_png_file, organization: asset.organization)
+      sibling = create(:rotation_item, rotation: rotation, media_asset: sibling_asset)
+
+      asset.destroy!
+
+      expect(Rotation.exists?(rotation.id)).to be true
+      expect(RotationItem.exists?(item.id)).to be false
+      expect(RotationItem.exists?(sibling.id)).to be true
+    end
+
+    it "removes a service theme clip and keeps the theme and its folder" do
+      theme = create(:service_theme)
+      asset = create(:media_asset, :ready, :content_validated, :with_png_file,
+        organization: theme.organization, content_type: "service", visibility: "network")
+      item = create(:rotation_item, rotation: theme.welcome_rotation, media_asset: asset)
+
+      asset.destroy!
+
+      expect(ServiceTheme.exists?(theme.id)).to be true
+      expect(Rotation.exists?(theme.welcome_rotation_id)).to be true
+      expect(RotationItem.exists?(item.id)).to be false
+    end
+
+    it "clears an order clip pointer and keeps the order plus its other clips" do
+      asset = create(:media_asset, :ready, :content_validated, :with_png_file)
+      order = create(:advertising_order, organization: asset.organization, media_asset: asset)
+      sibling_asset = create(:media_asset, :ready, :content_validated, :with_png_file, organization: asset.organization)
+      sibling = create(:rotation_item, rotation: order.rotation, media_asset: sibling_asset)
+      create(:rotation_item, rotation: order.rotation, media_asset: asset)
+      untouched = create(:advertising_order)
+      untouched_asset_id = untouched.media_asset_id
+
+      asset.destroy!
+
+      expect(AdvertisingOrder.exists?(order.id)).to be true
+      expect(order.reload.media_asset_id).to be_nil
+      expect(Rotation.exists?(order.rotation_id)).to be true
+      expect(RotationItem.exists?(sibling.id)).to be true
+      expect(untouched.reload.media_asset_id).to eq(untouched_asset_id)
+    end
+
+    it "keeps an order pointer that names a different asset" do
+      order = create(:advertising_order)
+      asset = create(:media_asset, :ready, :content_validated, :with_png_file, organization: order.organization)
+      create(:rotation_item, rotation: order.rotation, media_asset: asset)
+      pointed_id = order.media_asset_id
+
+      asset.destroy!
+
+      expect(order.reload.media_asset_id).to eq(pointed_id)
+      expect(order.rotation.rotation_items.where(media_asset_id: asset.id)).to be_empty
+    end
+
+    it "deletes play logs for the asset and leaves other logs" do
+      asset = create(:media_asset, :ready, :with_png_file)
+      log = create(:play_log, media_asset: asset, organization: asset.organization)
+      other = create(:play_log)
+
+      asset.destroy!
+
+      expect(PlayLog.exists?(log.id)).to be false
+      expect(PlayLog.exists?(other.id)).to be true
+    end
+
+    it "deletes playlist rows, keeps the playlist, and enqueues regen" do
+      asset = create(:media_asset, :ready, :with_png_file)
+      playlist = create(:playlist, fingerprint: "stale")
+      item = create(:playlist_item, playlist: playlist, media_asset: asset, position: 1)
+      join_id = item.playlist_item_screens.pick(:id)
+      sibling = create(:playlist_item, playlist: playlist, position: 2)
+
+      expect { asset.destroy! }.to have_enqueued_job(Playlists::GenerateForDateJob).at_least(:once)
+
+      expect(Playlist.exists?(playlist.id)).to be true
+      expect(playlist.reload).to be_current
+      expect(playlist.fingerprint).to be_nil
+      expect(PlaylistItem.exists?(item.id)).to be false
+      expect(PlaylistItemScreen.exists?(join_id)).to be false
+      expect(PlaylistItem.exists?(sibling.id)).to be true
+    end
+
+    it "does not enqueue playlist regen when the asset is not on air" do
+      asset = create(:media_asset, :ready, :content_validated, :with_png_file)
+      rotation = create(:rotation, organization: asset.organization)
+      create(:rotation_item, rotation: rotation, media_asset: asset)
+
+      expect { asset.destroy! }.not_to have_enqueued_job(Playlists::GenerateForDateJob)
+      expect(Rotation.exists?(rotation.id)).to be true
+    end
+  end
 end

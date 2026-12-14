@@ -14,6 +14,7 @@ module Admin
     def show
       @media_asset = MediaAsset.with_attached_file.with_attached_preview.with_attached_broadcast_file
         .includes(:content_validated_by).find(params[:id])
+      @references = MediaAssets::References.call(media_asset: @media_asset)
     end
 
     def create

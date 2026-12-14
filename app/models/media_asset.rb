@@ -87,11 +87,20 @@ class MediaAsset < ApplicationRecord
   belongs_to :uploaded_by, class_name: "User", optional: true
   belongs_to :content_validated_by, class_name: "User", optional: true, inverse_of: :content_validated_media_assets
 
-  has_many :rotation_items, dependent: :restrict_with_exception
+  # Referencing rows go with the asset. Parents stay: rotations, service themes,
+  # advertising orders, and playlists. Orders only clear media_asset_id.
+  # delete_all skips validations so a stale row cannot block the delete.
+  # Database FKs stay ON DELETE RESTRICT; children are removed first.
+  # Capture regen targets before delete_all removes the rows that point here.
+  before_destroy :remember_playlist_regen_targets, prepend: true
+
+  has_many :rotation_items, dependent: :delete_all
   has_many :rotations, through: :rotation_items
-  has_many :play_logs, dependent: :restrict_with_exception
-  has_many :advertising_orders, dependent: :restrict_with_exception
-  has_many :playlist_items, dependent: :restrict_with_exception
+  has_many :play_logs, dependent: :delete_all
+  has_many :advertising_orders, dependent: :nullify
+  has_many :playlist_items, dependent: :delete_all
+
+  after_commit :enqueue_playlist_regen_after_destroy, on: :destroy
 
   has_one_attached :file
   has_one_attached :preview
@@ -193,6 +202,24 @@ class MediaAsset < ApplicationRecord
   end
 
   private
+
+  def remember_playlist_regen_targets
+    @playlist_regen_rotation_ids = rotation_items.distinct.pluck(:rotation_id)
+    playlist_ids = Playlist.joins(:items).where(playlist_items: { media_asset_id: id }).distinct.pluck(:id)
+    @playlist_regen_station_ids = Playlist.where(id: playlist_ids).distinct.pluck(:station_id)
+    Playlist.where(id: playlist_ids).current.update_all(fingerprint: nil)
+  end
+
+  def enqueue_playlist_regen_after_destroy
+    rotation_ids = Array(@playlist_regen_rotation_ids)
+    station_ids = Array(@playlist_regen_station_ids)
+    return if rotation_ids.empty? && station_ids.empty?
+
+    Rotation.where(id: rotation_ids).find_each { |rotation| Playlists::EnqueueRegen.from_rotation(rotation) }
+    Station.where(id: station_ids).includes(:location).find_each do |station|
+      Playlists::EnqueueRegen.from_station(station)
+    end
+  end
 
   def file_must_be_present_and_allowed
     errors.add(:file, :blank) unless file.attached?
