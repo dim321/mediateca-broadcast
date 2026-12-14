@@ -33,13 +33,22 @@ RSpec.describe "Admin media assets", type: :request do
     expect(file_input["multiple"]).to eq("multiple")
     expect(file_input["data-clip-upload-target"]).to eq("input")
     expect(file_input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
-    expect(file_input["accept"]).to eq(MediaAsset::ALLOWED_CONTENT_TYPES.keys.join(","))
-    expect(file_input["accept"]).to include("video/quicktime")
     expect(response.body).to include(
       "@rails/activestorage",
       I18n.t("admin.media_assets.upload_progress"),
       I18n.t("admin.media_assets.upload_too_many")
     )
+  end
+
+  it "offers QuickTime MOV through the allowlist accept string" do
+    get admin_media_assets_path
+
+    document = Nokogiri::HTML(response.body)
+    form = document.at_css('form[data-controller="clip-upload"]')
+    file_input = form.at_css('input[type="file"][name="media_asset[file]"]')
+
+    expect(file_input["accept"]).to eq(MediaAsset::ALLOWED_CONTENT_TYPES.keys.join(","))
+    expect(file_input["accept"]).to include("video/quicktime")
   end
 
   it "places the multi-file upload hint beside the file label" do
