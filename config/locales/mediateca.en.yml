@@ -951,6 +951,20 @@ en:
       upload_batch_partial: "Uploaded %{succeeded} of %{total}. Failed: %{failed}."
       upload_batch_failed: Could not upload the files.
       uploaded: File uploaded.
+      destroy_confirm: Delete this file? Rotation items, service-theme clips, playlist rows, and play log entries that point at it are deleted too. Orders, rotations, and playlists stay.
+      references:
+        title: Where it is used
+        empty: Nothing references this file.
+        playlist: "%{station}, %{date}"
+        service_theme: "%{theme} — %{folder}"
+        play_log: "%{screen}, %{time}"
+        play_logs_all: "All play log entries (%{count})"
+        kinds:
+          rotation: Rotation
+          service_theme: Service theme
+          advertising_order: Order
+          playlist: Playlist
+          play_log: Play log
     organizations:
       index:
         brand: Brand

@@ -4,6 +4,7 @@ require "rails_helper"
 
 RSpec.describe "Admin media assets", type: :request do
   include StationS3Helpers
+  include ActiveJob::TestHelper
   let(:operator_org) { create(:organization, :operator) }
   let(:operator) { create(:user, :manager, organization: operator_org) }
   let(:client_org) { create(:organization) }
@@ -294,7 +295,74 @@ RSpec.describe "Admin media assets", type: :request do
     expect(response.body).to include("1x1.png")
     expect(response.body).to include("<img")
     expect(response.body).to include(I18n.t("media_assets.content_validation.not_validated"))
+    expect(response.body).to include(I18n.t("admin.media_assets.references.empty"))
+    expect(response.body).to include(I18n.t("admin.media_assets.destroy_confirm"))
     expect(response.body).not_to include("mark_content_validation")
+  end
+
+  it "lists what references the asset, in Russian, with admin links" do
+    asset = create(:media_asset, :ready, :content_validated, :with_png_file,
+      organization: operator_org, content_type: "service", visibility: "network")
+    rotation = create(:rotation, organization: operator_org, name: "Утренняя ротация")
+    theme = create(:service_theme, organization: operator_org, name: "Салон")
+    order = create(:advertising_order, organization: operator_org, media_asset: asset, product_name: "Реклама витрины")
+    station = create(:station, name: "Точка на Ленина")
+    playlist = create(:playlist, station: station, for_date: Date.new(2026, 9, 28))
+    screen = create(:screen, station: station, name: "Экран у входа")
+    play_log = create(:play_log, media_asset: asset, organization: operator_org, screen: screen,
+      started_at: Time.zone.parse("2026-09-28 12:00"))
+    create(:rotation_item, rotation: rotation, media_asset: asset)
+    create(:rotation_item, rotation: theme.welcome_rotation, media_asset: asset)
+    create(:rotation_item, rotation: order.rotation, media_asset: asset)
+    create(:playlist_item, playlist: playlist, media_asset: asset, position: 1)
+
+    get admin_media_asset_path(asset)
+
+    document = Nokogiri::HTML(response.body)
+    hrefs = document.css("a").filter_map { |link| link["href"] }
+    expect(response.body).to include(
+      I18n.t("admin.media_assets.references.title"),
+      I18n.t("admin.media_assets.references.kinds.rotation"),
+      I18n.t("enums.broadcast_portrait_block.kind.service_welcome"),
+      "Утренняя ротация",
+      "Салон",
+      "Реклама витрины",
+      station.name,
+      screen.name
+    )
+    expect(hrefs).to include(
+      admin_rotation_path(rotation),
+      admin_service_theme_path(theme),
+      admin_advertising_order_path(order),
+      admin_station_path(station),
+      admin_play_log_path(play_log)
+    )
+    expect(hrefs).not_to include(admin_rotation_path(order.rotation), admin_rotation_path(theme.welcome_rotation))
+    expect(response.body).not_to include(I18n.t("admin.media_assets.references.play_logs_all", count: 1))
+  end
+
+  it "deletes the asset, drops referencing rows, and keeps parents" do
+    asset = create(:media_asset, :ready, :content_validated, :with_png_file, organization: client_org)
+    rotation = create(:rotation, organization: client_org)
+    create(:rotation_item, rotation: rotation, media_asset: asset)
+    order = create(:advertising_order, organization: client_org, media_asset: asset)
+    playlist = create(:playlist, fingerprint: "stale")
+    create(:playlist_item, playlist: playlist, media_asset: asset, position: 1)
+    sibling = create(:playlist_item, playlist: playlist, position: 2)
+
+    expect {
+      delete admin_media_asset_path(asset)
+    }.to change(MediaAsset, :count).by(-1)
+      .and change { rotation.rotation_items.count }.by(-1)
+      .and change { playlist.items.count }.by(-1)
+      .and have_enqueued_job(Playlists::GenerateForDateJob).at_least(:once)
+
+    expect(response).to redirect_to(admin_media_assets_path)
+    expect(order.reload.media_asset_id).to be_nil
+    expect(PlaylistItem.exists?(sibling.id)).to be true
+    expect(playlist.reload.fingerprint).to be_nil
+    follow_redirect!
+    expect(response.body).to include(I18n.t("admin.crud.destroyed"))
   end
 
   it "renders a mpegts player for a ready video" do

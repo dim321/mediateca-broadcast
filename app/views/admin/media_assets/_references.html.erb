@@ -1,0 +1,28 @@
+<div class="mt-6 max-w-xl bg-white border border-gray-200 rounded-lg p-6">
+  <h2 class="text-sm font-medium text-gray-900"><%= t("admin.media_assets.references.title") %></h2>
+  <% if references.entries.empty? && references.play_log_total.zero? %>
+    <p class="mt-2 text-sm text-gray-500"><%= t("admin.media_assets.references.empty") %></p>
+  <% else %>
+    <ul class="mt-3 space-y-2">
+      <% references.entries.each do |entry| %>
+        <li class="text-sm text-gray-900">
+          <span class="text-gray-500"><%= t("admin.media_assets.references.kinds.#{entry.kind}") %>:</span>
+          <%= admin_media_asset_reference_link(entry) %>
+        </li>
+      <% end %>
+      <% references.play_logs.each do |play_log| %>
+        <li class="text-sm text-gray-900">
+          <span class="text-gray-500"><%= t("admin.media_assets.references.kinds.play_log") %>:</span>
+          <%= admin_media_asset_play_log_link(play_log) %>
+        </li>
+      <% end %>
+      <% if references.play_log_total > references.play_logs.size %>
+        <li class="text-sm">
+          <%= link_to t("admin.media_assets.references.play_logs_all", count: references.play_log_total),
+                admin_play_logs_path(q: { media_asset_id_eq: media_asset.id }),
+                class: "text-blue-700 hover:underline" %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

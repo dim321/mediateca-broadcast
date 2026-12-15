@@ -98,11 +98,12 @@
     </div>
   <% end %>
 </div>
+<%= render "references", media_asset: @media_asset, references: @references %>
 <div class="mt-6 flex flex-wrap gap-3">
   <%= link_to t("admin.chrome.edit"), edit_admin_media_asset_path(@media_asset), class: admin_primary_button_class %>
   <%= link_to t("admin.chrome.back"), admin_media_assets_path, class: admin_secondary_button_class %>
   <%= button_to t("admin.chrome.destroy"), admin_media_asset_path(@media_asset),
         method: :delete,
-        data: { turbo_confirm: t("admin.crud.destroy_confirm") },
+        data: { turbo_confirm: t("admin.media_assets.destroy_confirm") },
         class: admin_danger_button_class %>
 </div>

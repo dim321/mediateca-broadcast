@@ -215,6 +215,49 @@ module AdminHelper
     link_to admin_record_label(record), admin_record_path(record), class: "text-blue-700 hover:underline"
   end
 
+  def admin_media_asset_reference_link(entry)
+    case entry.kind
+    when :rotation, :advertising_order
+      admin_link_to_record(entry.record)
+    when :service_theme
+      link_to admin_service_theme_reference_label(entry), admin_service_theme_path(entry.record),
+        class: "text-blue-700 hover:underline"
+    when :playlist
+      link_to admin_playlist_reference_label(entry.record), admin_station_path(entry.record.station),
+        class: "text-blue-700 hover:underline"
+    end
+  end
+
+  def admin_media_asset_play_log_link(play_log)
+    link_to(
+      t("admin.media_assets.references.play_log", screen: play_log.screen.name, time: l(play_log.started_at, format: :long)),
+      admin_play_log_path(play_log),
+      class: "text-blue-700 hover:underline"
+    )
+  end
+
+  def admin_service_theme_reference_label(entry)
+    t(
+      "admin.media_assets.references.service_theme",
+      theme: entry.record.name,
+      folder: admin_service_theme_folder_label(entry.role)
+    )
+  end
+
+  def admin_playlist_reference_label(playlist)
+    t(
+      "admin.media_assets.references.playlist",
+      station: playlist.station.name,
+      date: l(playlist.for_date, format: :long)
+    )
+  end
+
+  def admin_service_theme_folder_label(role)
+    kind = ServiceTheme::ROTATION_ROLES[role.to_sym]
+    key = kind ? "enums.broadcast_portrait_block.kind.#{kind}" : "admin.service_themes.folder_labels.#{role}"
+    t(key)
+  end
+
   def admin_record_path(record)
     case record
     when ::Directory::BusinessSphere then [ :admin, :directory, record ]

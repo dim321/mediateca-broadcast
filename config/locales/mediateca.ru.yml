@@ -961,6 +961,20 @@ ru:
       upload_batch_partial: "Загружено %{succeeded} из %{total}. Ошибки: %{failed}."
       upload_batch_failed: Не удалось загрузить файлы.
       uploaded: Файл загружен.
+      destroy_confirm: Удалить файл? Вместе с ним удалятся элементы ротаций, ролики тематик, пункты плейлистов и записи журнала эфира. Заказы, ротации и плейлисты останутся.
+      references:
+        title: Где используется
+        empty: На этот файл никто не ссылается.
+        playlist: "%{station}, %{date}"
+        service_theme: "%{theme} — %{folder}"
+        play_log: "%{screen}, %{time}"
+        play_logs_all: "Все записи журнала (%{count})"
+        kinds:
+          rotation: Ротация
+          service_theme: Тематика
+          advertising_order: Заказ
+          playlist: Плейлист
+          play_log: Журнал эфира
     organizations:
       index:
         brand: Бренд
