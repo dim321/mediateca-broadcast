@@ -40,6 +40,17 @@ RSpec.describe "Admin media assets", type: :request do
     )
   end
 
+  it "offers QuickTime MOV through the allowlist accept string" do
+    get admin_media_assets_path
+
+    document = Nokogiri::HTML(response.body)
+    form = document.at_css('form[data-controller="clip-upload"]')
+    file_input = form.at_css('input[type="file"][name="media_asset[file]"]')
+
+    expect(file_input["accept"]).to eq(MediaAsset::ALLOWED_CONTENT_TYPES.keys.join(","))
+    expect(file_input["accept"]).to include("video/quicktime")
+  end
+
   it "places the multi-file upload hint beside the file label" do
     get admin_media_assets_path
 

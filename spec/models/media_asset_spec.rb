@@ -75,6 +75,20 @@ RSpec.describe MediaAsset, type: :model do
       expect(asset.content_kind).to eq("video")
     end
 
+    it "accepts QuickTime video (.mov)" do
+      org = create(:organization)
+      uploader = create(:user, organization: org)
+      asset = build(:media_asset, organization: org, uploaded_by: uploader, content_kind: nil)
+      asset.file.attach(
+        io: StringIO.new("x"),
+        filename: "clip.mov",
+        content_type: "video/quicktime"
+      )
+
+      expect(asset).to be_valid
+      expect(asset.content_kind).to eq("video")
+    end
+
     it "rejects files larger than 1 GiB" do
       asset = build(:media_asset)
       asset.file.attach(

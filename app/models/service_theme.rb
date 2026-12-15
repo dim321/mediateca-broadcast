@@ -55,7 +55,7 @@ class ServiceTheme < ApplicationRecord
   }.freeze
 
   FILE_ACCEPT = {
-    "video" => "video/mp4,video/webm,video/mpeg,.mpg,.mpeg",
+    "video" => "video/mp4,video/webm,video/mpeg,video/quicktime,.mov,.mpg,.mpeg",
     "audio" => "audio/mpeg,audio/mp3,audio/wav,audio/x-wav,.mp3,.wav"
   }.freeze
 
