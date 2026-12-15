@@ -48,6 +48,24 @@ RSpec.describe Media::TsEncoder do
       expect(described_class::PORTRAIT_VF).to include("scale=1080:1920")
       expect(described_class::PORTRAIT_VF).to include("pad=1080:1920")
     end
+
+    it "writes square SAR when a portrait source is smaller than the canvas" do
+      filter = described_class.video_filter(width: 720, height: 1280)
+
+      expect(filter).to eq(described_class::PORTRAIT_VF)
+      expect(filter).to include("setsar=1")
+      expect(filter).to include("scale=1080:1920")
+      expect(filter).to include("pad=1080:1920")
+    end
+
+    it "writes square SAR when the portrait frame is already 1080x1920" do
+      filter = described_class.video_filter(width: 1080, height: 1920)
+
+      expect(filter).to eq(described_class::PORTRAIT_VF)
+      expect(filter).to include("setsar=1")
+      expect(filter).not_to include("transpose")
+      expect(filter).not_to include("crop=")
+    end
   end
 
   describe ".call" do
@@ -67,6 +85,15 @@ RSpec.describe Media::TsEncoder do
 
       expect(Open3).to have_received(:capture3)
       expect(ffmpeg_argv).to include("-vf", described_class::PORTRAIT_VF)
+      expect(ffmpeg_argv[ffmpeg_argv.index("-vf") + 1]).to include("setsar=1")
+    end
+
+    it "passes square SAR into ffmpeg when the portrait frame is already 1080x1920" do
+      described_class.call("/tmp/in.mp4", "/tmp/out.ts", width: 1080, height: 1920)
+
+      expect(ffmpeg_argv).to include("-vf", described_class::PORTRAIT_VF)
+      expect(ffmpeg_argv[ffmpeg_argv.index("-vf") + 1]).to include("setsar=1")
+      expect(ffmpeg_argv[ffmpeg_argv.index("-vf") + 1]).not_to include("transpose")
     end
 
     it "passes the landscape filter into ffmpeg when source is horizontal" do
