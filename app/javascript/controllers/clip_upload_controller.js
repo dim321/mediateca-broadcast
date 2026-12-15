@@ -11,7 +11,11 @@ const STATUS_KEY = "clip-upload-status"
 // Two or more files start storage together, as soon as they are selected.
 // With autoStart (neutral theme folder), any selection of 1–20 files starts
 // storage and posts immediately — no separate Upload click.
-// Each file then posts its own signed blob id. One failure does not cancel the rest.
+// With commitWhenStored (admin media library), storage starts for 1–20 files
+// and the Upload button's create runs once every file has settled — the
+// "N of N" counter. Organization and placement are read at that moment.
+// The button stays as a fallback. Each file then posts its own signed blob id.
+// One failure does not cancel the rest.
 //
 // In-flight batches survive Stimulus disconnect (Turbo Stream / page refresh):
 // generation stays stable while #posting, and POSTs use a captured endpoint.
@@ -22,6 +26,7 @@ export default class extends Controller {
     fileParam: { type: String, default: "clip[file]" },
     surface: { type: String, default: "admin" },
     autoStart: { type: Boolean, default: false },
+    commitWhenStored: { type: Boolean, default: false },
     successPath: { type: String, default: "" },
     progress: String,
     tooMany: String,
@@ -69,6 +74,16 @@ export default class extends Controller {
       return
     }
 
+    if (this.commitWhenStoredValue) {
+      if (files.length === 0) {
+        this.dropBatch()
+        this.clearStatus()
+        return
+      }
+      this.startStorage(files)
+      return
+    }
+
     if (files.length < 2) {
       this.dropBatch()
       if (files.length === 1) this.clearStatus()
@@ -94,7 +109,7 @@ export default class extends Controller {
       return
     }
 
-    if (this.autoStartValue) {
+    if (this.autoStartValue || this.commitWhenStoredValue) {
       event.preventDefault()
       await this.finishBatch(files)
       return
@@ -118,7 +133,7 @@ export default class extends Controller {
       return
     }
 
-    if (this.autoStartValue) {
+    if (this.autoStartValue || this.commitWhenStoredValue) {
       if (files.length === 0) return
       this.finishBatch(files)
       return
@@ -143,11 +158,26 @@ export default class extends Controller {
       settled += 1
       if (!signedId) failed += 1
       this.showProgress(settled, files.length, failed > 0 ? "error" : "progress")
+      // Defer until this promise resolves. finishBatch waits on the same
+      // uploads, so calling it inside this callback would deadlock.
+      if (this.commitWhenStoredValue && settled === files.length) {
+        queueMicrotask(() => this.commitStoredBatch(files, generation))
+      }
       return { file, signedId }
     }))
 
     this.#batch = { generation, uploads }
     this.showProgress(0, files.length, "progress")
+  }
+
+  // Storage has reached "N of N". Create records the same way as Upload:
+  // current organization and placement, one POST per signed id.
+  commitStoredBatch(files, generation) {
+    if (generation !== this.#generation || this.#posting) return
+    if (!this.#batch || this.#batch.generation !== generation) return
+    if (this.selectedFiles().length === 0) return
+
+    this.finishBatch(files)
   }
 
   async finishBatch(files) {
@@ -313,7 +343,9 @@ export default class extends Controller {
     }
 
     this.showStatus(message, tone)
-    if (this.surfaceValue === "cabinet" && succeeded > 0) this.#refresh = { message, tone }
+    if (succeeded > 0 && (this.surfaceValue === "cabinet" || this.commitWhenStoredValue)) {
+      this.#refresh = { message, tone }
+    }
   }
 
   showProgress(current, total, tone) {
@@ -350,7 +382,7 @@ export default class extends Controller {
   }
 
   restoreStatus() {
-    if (this.surfaceValue !== "cabinet") return
+    if (this.surfaceValue !== "cabinet" && !this.commitWhenStoredValue) return
 
     const raw = sessionStorage.getItem(STATUS_KEY)
     if (!raw) return
@@ -436,7 +468,9 @@ export function installClipUploadDirectUploadGate() {
 
     const count = input.files?.length || 0
     const autoStart = form.dataset.clipUploadAutoStartValue === "true"
-    if (count < 2 && !autoStart) return
+    const commitWhenStored = form.dataset.clipUploadCommitWhenStoredValue === "true"
+    if (count === 0) return
+    if (count < 2 && !autoStart && !commitWhenStored) return
 
     event.preventDefault()
     event.stopImmediatePropagation()

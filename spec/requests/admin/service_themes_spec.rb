@@ -149,8 +149,10 @@ RSpec.describe "Admin service themes", type: :request do
       form = document.at_css("#clip_file_neutral")&.ancestors("form")&.first
 
       expect(service_form["data-clip-upload-auto-start-value"]).to eq("false")
+      expect(service_form["data-clip-upload-commit-when-stored-value"]).to be_nil
       expect(service_form.at_css('input[type="submit"]')).to be_present
       expect(form["data-clip-upload-auto-start-value"]).to eq("true")
+      expect(form["data-clip-upload-commit-when-stored-value"]).to be_nil
       expect(form["data-clip-upload-success-path-value"]).to eq("/admin/service_themes/\\d+")
       expect(form.at_css('input[type="submit"]')).to be_nil
       expect(form.at_css('input[name="role"]')["value"]).to eq("neutral")

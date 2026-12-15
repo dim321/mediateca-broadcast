@@ -31,6 +31,8 @@ RSpec.describe "Admin media assets", type: :request do
     expect(form["data-clip-upload-max-files-value"]).to eq("20")
     expect(form["data-clip-upload-file-param-value"]).to eq("media_asset[file]")
     expect(form["data-action"]).to include("submit->clip-upload#submit")
+    expect(form["data-clip-upload-commit-when-stored-value"]).to eq("true")
+    expect(form.at_css("input[type='submit']")).to be_present
     expect(file_input["multiple"]).to eq("multiple")
     expect(file_input["data-clip-upload-target"]).to eq("input")
     expect(file_input["data-direct-upload-url"]).to end_with(rails_direct_uploads_path)
