@@ -1,0 +1,14 @@
+<tr id="<%= dom_id(media_asset) %>" class="bg-white border-b hover:bg-gray-50">
+  <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">
+    <%= link_to admin_attachment_name(media_asset.file), admin_media_asset_path(media_asset), class: "text-blue-700 hover:underline" %>
+  </th>
+  <td class="px-6 py-4"><%= admin_link_to_record(media_asset.organization) %></td>
+  <td class="px-6 py-4"><%= admin_enum_label(media_asset, :content_kind) %></td>
+  <td class="px-6 py-4"><%= admin_enum_label(media_asset, :content_type) %></td>
+  <td class="px-6 py-4"><%= admin_enum_label(media_asset, :processing_status) %></td>
+  <td class="px-6 py-4"><%= media_asset_validation_label(media_asset) %></td>
+  <td class="px-6 py-4 text-right whitespace-nowrap">
+    <%= link_to t("admin.chrome.show"), admin_media_asset_path(media_asset), class: "font-medium text-blue-700 hover:underline me-3" %>
+    <%= link_to t("admin.chrome.edit"), edit_admin_media_asset_path(media_asset), class: "font-medium text-blue-700 hover:underline" %>
+  </td>
+</tr>

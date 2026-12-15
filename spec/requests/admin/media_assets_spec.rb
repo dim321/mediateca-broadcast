@@ -41,6 +41,23 @@ RSpec.describe "Admin media assets", type: :request do
     )
   end
 
+  it "keeps an empty library ready for the first uploaded row" do
+    get admin_media_assets_path
+
+    expect(response.body).to include('id="admin_media_assets_empty"')
+    expect(response.body).to include('id="admin_media_assets_shell"')
+    expect(response.body).to include('id="admin_media_assets"')
+  end
+
+  it "renders the list body a stream can prepend to" do
+    create(:media_asset, :with_png_file, :ready, organization: client_org)
+
+    get admin_media_assets_path
+
+    expect(response.body).to include('id="admin_media_assets"')
+    expect(response.body).not_to include('id="admin_media_assets_shell"')
+  end
+
   it "saves the batch when storage finishes and keeps the upload button" do
     get admin_media_assets_path
 
@@ -118,6 +135,40 @@ RSpec.describe "Admin media assets", type: :request do
     expect(asset.visibility).to eq("network")
     expect(asset.uploaded_by).to eq(operator)
     expect(asset.file).to be_attached
+  end
+
+  it "prepends the new file into the list when the upload asks for a stream" do
+    video = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+
+    expect {
+      post admin_media_assets_path, params: {
+        media_asset: {
+          organization_id: client_org.id,
+          content_type: "service",
+          file: video
+        }
+      }, as: :turbo_stream
+    }.to change(MediaAsset, :count).by(1)
+
+    asset = MediaAsset.last
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+    expect(response.body).to include('action="prepend" target="admin_media_assets"')
+    expect(response.body).to include('target="admin_media_assets_count"')
+    expect(response.body).to include(admin_media_asset_path(asset))
+  end
+
+  it "answers a stream upload that cannot be saved without redirecting" do
+    post admin_media_assets_path, params: {
+      media_asset: {
+        organization_id: client_org.id,
+        content_type: "service",
+        file: "not-a-signed-id"
+      }
+    }, as: :turbo_stream
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).not_to include("turbo-stream")
   end
 
   it "creates an asset from an already uploaded blob" do

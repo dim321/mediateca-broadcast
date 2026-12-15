@@ -1,0 +1,4 @@
+<%= turbo_stream.remove "admin_media_assets_empty" %>
+<%= turbo_stream.remove "admin_media_assets_search_empty" %>
+<%= turbo_stream.prepend "admin_media_assets", partial: "admin/media_assets/row", locals: { media_asset: @media_asset } %>
+<%= turbo_stream.update "admin_media_assets_count", t("admin.chrome.page_entries", count: @listed_media_asset_count) %>

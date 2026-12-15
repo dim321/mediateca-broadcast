@@ -26,12 +26,16 @@ RSpec.describe "Admin media asset upload", :js, type: :system do
   it "keeps the upload button and saves one file when storage finishes" do
     visit admin_media_assets_path
     expect(page).to have_button(I18n.t("admin.media_assets.upload_submit"))
+    page.execute_script(<<~JS)
+      document.querySelector("[data-controller='clip-upload']").dataset.pageToken = "kept"
+    JS
 
     choose_placement
     attach_file "media_asset_file", png
 
     expect(page).to have_content(I18n.t("admin.media_assets.upload_batch_done", count: 1))
-    expect(page).to have_content("1x1.png")
+    expect(page).to have_css("#admin_media_assets a", text: "1x1.png")
+    expect(page).to have_css("[data-page-token='kept']")
     expect(page).to have_button(I18n.t("admin.media_assets.upload_submit"))
 
     asset = MediaAsset.order(:id).last
@@ -45,12 +49,16 @@ RSpec.describe "Admin media asset upload", :js, type: :system do
 
   it "saves every selected file once all of them are stored" do
     visit admin_media_assets_path
+    page.execute_script(<<~JS)
+      document.querySelector("[data-controller='clip-upload']").dataset.pageToken = "kept"
+    JS
     choose_placement
     attach_file "media_asset_file", [ png, video ]
 
     expect(page).to have_content(I18n.t("admin.media_assets.upload_batch_done", count: 2))
-    expect(page).to have_content("1x1.png")
-    expect(page).to have_content("clip.mp4")
+    expect(page).to have_css("#admin_media_assets a", text: "1x1.png")
+    expect(page).to have_css("#admin_media_assets a", text: "clip.mp4")
+    expect(page).to have_css("[data-page-token='kept']")
 
     assets = MediaAsset.order(:id).last(2)
     expect(assets.map { |asset| asset.file.filename.to_s }).to contain_exactly("1x1.png", "clip.mp4")
