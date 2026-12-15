@@ -167,6 +167,7 @@ RSpec.describe "MediaAssets", type: :request do
       expect(form["data-clip-upload-max-files-value"]).to eq("20")
       expect(form["data-clip-upload-file-param-value"]).to eq("media_asset[file]")
       expect(form["data-action"]).to include("submit->clip-upload#submit")
+      expect(form["data-clip-upload-commit-when-stored-value"]).to be_nil
       expect(response.body).to include(
         I18n.t("media_assets.index.upload_progress"),
         I18n.t("media_assets.index.upload_too_many"),

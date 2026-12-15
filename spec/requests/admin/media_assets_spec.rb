@@ -41,6 +41,15 @@ RSpec.describe "Admin media assets", type: :request do
     )
   end
 
+  it "saves the batch when storage finishes and keeps the upload button" do
+    get admin_media_assets_path
+
+    form = Nokogiri::HTML(response.body).at_css('form[data-controller="clip-upload"]')
+
+    expect(form["data-clip-upload-commit-when-stored-value"]).to eq("true")
+    expect(form.at_css("input[type='submit']")).to be_present
+  end
+
   it "offers QuickTime MOV through the allowlist accept string" do
     get admin_media_assets_path
 

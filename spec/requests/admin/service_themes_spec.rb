@@ -157,6 +157,19 @@ RSpec.describe "Admin service themes", type: :request do
       expect(form.at_css('input[name="clip[content_type]"]')["value"]).to eq("neutral")
     end
 
+    it "leaves media-library auto-commit off the theme upload forms" do
+      theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
+
+      get admin_service_theme_path(theme)
+
+      document = Nokogiri::HTML(response.body)
+      service_form = document.at_css("#clip_file_header_start")&.ancestors("form")&.first
+      form = document.at_css("#clip_file_neutral")&.ancestors("form")&.first
+
+      expect(service_form["data-clip-upload-commit-when-stored-value"]).to be_nil
+      expect(form["data-clip-upload-commit-when-stored-value"]).to be_nil
+    end
+
     it "points the clip file field at direct upload" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
 
