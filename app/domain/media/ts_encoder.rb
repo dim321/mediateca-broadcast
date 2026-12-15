@@ -11,10 +11,13 @@ module Media
     PORTRAIT_HEIGHT = 1920
 
     LANDSCAPE_VF = "setpts=PTS-STARTPTS,scale=-2:#{LANDSCAPE_HEIGHT}:force_original_aspect_ratio=decrease"
+    # setsar stays when scale/pad do not change the frame. libx264 omits VUI
+    # aspect ratio if the input SAR is unset and the picture size is unchanged.
     PORTRAIT_VF = [
       "setpts=PTS-STARTPTS",
       "scale=#{PORTRAIT_WIDTH}:#{PORTRAIT_HEIGHT}:force_original_aspect_ratio=decrease:force_divisible_by=2",
-      "pad=#{PORTRAIT_WIDTH}:#{PORTRAIT_HEIGHT}:(ow-iw)/2:(oh-ih)/2"
+      "pad=#{PORTRAIT_WIDTH}:#{PORTRAIT_HEIGHT}:(ow-iw)/2:(oh-ih)/2",
+      "setsar=1"
     ].join(",")
 
     class << self
