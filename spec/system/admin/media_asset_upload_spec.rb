@@ -46,7 +46,7 @@ RSpec.describe "Admin media asset upload", :js, type: :system do
   it "saves every selected file once all of them are stored" do
     visit admin_media_assets_path
     choose_placement
-    attach_file "media_asset_file", [png, video]
+    attach_file "media_asset_file", [ png, video ]
 
     expect(page).to have_content(I18n.t("admin.media_assets.upload_batch_done", count: 2))
     expect(page).to have_content("1x1.png")
