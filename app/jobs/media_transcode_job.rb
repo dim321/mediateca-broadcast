@@ -13,11 +13,15 @@ class MediaTranscodeJob < ApplicationJob
     media_asset.update!(processing_status: :processing)
 
     width, height = Media::TsEncoder.dimensions_from_metadata(media_asset.metadata)
+    # Broadcast encode targets portrait screen placement (1080×1920 + SAR 1:1).
+    # MediaAsset has no placement/orientation column; Screen#orientation is
+    # known only after wiring. Landscape filter remains via orientation: :landscape.
+    orientation = :portrait
 
     media_asset.file.blob.open(tmpdir: Dir.tmpdir) do |input_file|
       Tempfile.create([ "broadcast", ".ts" ]) do |output_file|
         output_file.close
-        Media::TsEncoder.call(input_file.path, output_file.path, width:, height:)
+        Media::TsEncoder.call(input_file.path, output_file.path, width:, height:, orientation:)
         attach_broadcast_file(media_asset, output_file.path)
       end
     end

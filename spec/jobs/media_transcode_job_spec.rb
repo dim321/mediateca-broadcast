@@ -25,7 +25,7 @@ RSpec.describe MediaTranscodeJob, type: :job do
     expect(asset.broadcast_file.content_type).to eq("video/mp2t")
   end
 
-  it "passes portrait stream dimensions from metadata into the encoder" do
+  it "passes portrait stream dimensions and portrait orientation into the encoder" do
     asset = create_video_asset(
       metadata: {
         "streams" => [
@@ -43,7 +43,31 @@ RSpec.describe MediaTranscodeJob, type: :job do
       kind_of(String),
       kind_of(String),
       width: 1080,
-      height: 1920
+      height: 1920,
+      orientation: :portrait
+    )
+  end
+
+  it "forces portrait orientation for landscape source dimensions" do
+    asset = create_video_asset(
+      metadata: {
+        "streams" => [
+          { "codec_type" => "video", "codec_name" => "h264", "width" => 1920, "height" => 1080 }
+        ]
+      }
+    )
+    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
+      FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
+    end
+
+    described_class.perform_now(asset.id)
+
+    expect(Media::TsEncoder).to have_received(:call).with(
+      kind_of(String),
+      kind_of(String),
+      width: 1920,
+      height: 1080,
+      orientation: :portrait
     )
   end
 
