@@ -122,7 +122,7 @@ module Admin
 
     def media_asset_create_params
       # permit keeps array `file` out of expect's strict shape; upload_file reads it.
-      params.require(:media_asset).permit(:organization_id, :content_type)
+      params.require(:media_asset).permit(:organization_id, :content_type, :orientation, :strip_audio)
     end
 
     def upload_file

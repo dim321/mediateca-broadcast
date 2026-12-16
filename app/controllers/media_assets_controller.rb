@@ -69,7 +69,7 @@ class MediaAssetsController < ApplicationController
   end
 
   def media_asset_params
-    params.fetch(:media_asset, {}).permit(:file, :content_type, :visibility)
+    params.fetch(:media_asset, {}).permit(:file, :content_type, :visibility, :orientation, :strip_audio)
   end
 
   # Multipart sends an uploaded file. Direct upload sends the blob signed id
@@ -86,8 +86,9 @@ class MediaAssetsController < ApplicationController
   end
 
   def media_asset_create_params
-    permitted = media_asset_params.slice(:content_type, :visibility)
+    permitted = media_asset_params.slice(:content_type, :visibility, :orientation, :strip_audio)
     permitted.delete(:content_type) unless MediaAsset.cabinet_content_types.include?(permitted[:content_type])
+    permitted.delete(:orientation) unless MediaAsset.orientations.key?(permitted[:orientation].to_s)
     permitted
   end
 

@@ -513,7 +513,9 @@ ru:
         content_kind: Тип содержимого
         content_type: Тип размещения
         file: Файл
+        orientation: Формат экрана
         processing_status: Статус обработки
+        strip_audio: Удалить звук
         visibility: Видимость
       media_plan:
         broadcast_point_group: Группа экранов
@@ -1271,6 +1273,9 @@ ru:
         commercial: Коммерческий
         neutral: Нейтральный
         service: Сервисный
+      orientation:
+        portrait: Портретный
+        landscape: Альбомный
       processing_status:
         pending: Ожидает обработки
         processing: Обрабатывается
@@ -1401,10 +1406,12 @@ ru:
         duration_seconds: Длительность, сек
         file: Файл
         metadata: Метаданные
+        orientation: Формат экрана
         organization: Организация
         preview: Предпросмотр
         processing_status: Статус обработки
         rotations: Ротации
+        strip_audio: Удалить звук
         visibility: Видимость
       media_plan:
         created_at: Создано

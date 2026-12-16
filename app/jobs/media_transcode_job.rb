@@ -13,11 +13,20 @@ class MediaTranscodeJob < ApplicationJob
     media_asset.update!(processing_status: :processing)
 
     width, height = Media::TsEncoder.dimensions_from_metadata(media_asset.metadata)
+    orientation = media_asset.orientation
+    strip_audio = media_asset.strip_audio
 
     media_asset.file.blob.open(tmpdir: Dir.tmpdir) do |input_file|
       Tempfile.create([ "broadcast", ".ts" ]) do |output_file|
         output_file.close
-        Media::TsEncoder.call(input_file.path, output_file.path, width:, height:)
+        Media::TsEncoder.call(
+          input_file.path,
+          output_file.path,
+          width:,
+          height:,
+          orientation:,
+          strip_audio:
+        )
         attach_broadcast_file(media_asset, output_file.path)
       end
     end

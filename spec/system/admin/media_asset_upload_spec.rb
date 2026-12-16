@@ -19,6 +19,8 @@ RSpec.describe "Admin media asset upload", :js, type: :system do
   def choose_placement
     select client_org.name, from: "media_asset_organization_id"
     select I18n.t("enums.media_asset.content_type.commercial"), from: "media_asset_content_type"
+    select I18n.t("enums.media_asset.orientation.landscape"), from: "media_asset_orientation"
+    uncheck "media_asset_strip_audio"
   end
 
   before { sign_in_through_ui }
@@ -43,6 +45,8 @@ RSpec.describe "Admin media asset upload", :js, type: :system do
     expect(asset).to have_attributes(
       organization: client_org,
       content_type: "commercial",
+      orientation: "landscape",
+      strip_audio: false,
       uploaded_by: operator
     )
   end
@@ -63,7 +67,13 @@ RSpec.describe "Admin media asset upload", :js, type: :system do
     assets = MediaAsset.order(:id).last(2)
     expect(assets.map { |asset| asset.file.filename.to_s }).to contain_exactly("1x1.png", "clip.mp4")
     expect(assets).to all(
-      have_attributes(organization: client_org, content_type: "commercial", uploaded_by: operator)
+      have_attributes(
+        organization: client_org,
+        content_type: "commercial",
+        orientation: "landscape",
+        strip_audio: false,
+        uploaded_by: operator
+      )
     )
   end
 end

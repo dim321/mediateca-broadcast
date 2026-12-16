@@ -35,6 +35,25 @@
             id: "media_asset_content_type",
             class: admin_select_class %>
     </div>
+    <div class="w-full lg:w-56">
+      <label for="media_asset_orientation" class="<%= admin_label_class %>">
+        <%= MediaAsset.human_attribute_name(:orientation) %>
+      </label>
+      <%= select_tag "media_asset[orientation]",
+            options_for_select(admin_enum_options(MediaAsset, :orientation), "portrait"),
+            required: true,
+            id: "media_asset_orientation",
+            class: admin_select_class %>
+    </div>
+    <div class="w-full lg:w-56 flex items-center gap-2 pb-2 lg:pb-3">
+      <%= hidden_field_tag "media_asset[strip_audio]", "0", id: nil %>
+      <%= check_box_tag "media_asset[strip_audio]", "1", true,
+            id: "media_asset_strip_audio",
+            class: admin_checkbox_class %>
+      <label for="media_asset_strip_audio" class="<%= admin_label_class %> mb-0">
+        <%= MediaAsset.human_attribute_name(:strip_audio) %>
+      </label>
+    </div>
     <div class="min-w-0 flex-1">
       <label for="media_asset_file" class="<%= admin_label_class %>">
         <%= MediaAsset.human_attribute_name(:file) %>
