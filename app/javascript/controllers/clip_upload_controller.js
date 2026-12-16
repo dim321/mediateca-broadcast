@@ -15,6 +15,7 @@ const STATUS_KEY = "clip-upload-status"
 // and the Upload button's create runs once every file has settled — the
 // "N of N" counter. Organization and placement are read at that moment.
 // The button stays as a fallback. Each file then posts its own signed blob id.
+// The response is a turbo stream that prepends the row; the page stays put.
 // One failure does not cancel the rest.
 //
 // In-flight batches survive Stimulus disconnect (Turbo Stream / page refresh):
@@ -247,10 +248,22 @@ export default class extends Controller {
         body: this.buildFormData(item.signedId, fields, endpoint.fileParam),
         credentials: "same-origin",
         headers: {
-          Accept: "text/html, application/xhtml+xml",
+          Accept: endpoint.accept || "text/html, application/xhtml+xml",
           "X-CSRF-Token": endpoint.csrf
         }
       })
+
+      if (endpoint.renderStream && response.ok) {
+        const type = response.headers.get("content-type") || ""
+        if (type.includes("text/vnd.turbo-stream.html") && window.Turbo?.renderStreamMessage) {
+          const html = await response.text()
+          this.ensureAdminList()
+          if (!document.getElementById("admin_media_assets")) return { ok: true }
+
+          window.Turbo.renderStreamMessage(html)
+          return { ok: true, streamed: true }
+        }
+      }
 
       return { ok: response.ok && this.matchesSuccess(response.url || "", endpoint) }
     } catch {
@@ -281,7 +294,11 @@ export default class extends Controller {
       csrf: this.csrfToken(),
       fileParam: this.fileParamValue,
       successPath: this.successPathValue,
-      surface: this.surfaceValue
+      surface: this.surfaceValue,
+      accept: this.commitWhenStoredValue
+        ? "text/vnd.turbo-stream.html"
+        : "text/html, application/xhtml+xml",
+      renderStream: this.commitWhenStoredValue
     }
   }
 
@@ -343,9 +360,23 @@ export default class extends Controller {
     }
 
     this.showStatus(message, tone)
-    if (succeeded > 0 && (this.surfaceValue === "cabinet" || this.commitWhenStoredValue)) {
+    const needsRefresh = succeeded > 0 && results.some(result => result.ok && !result.streamed)
+    if (needsRefresh && (this.surfaceValue === "cabinet" || this.commitWhenStoredValue)) {
       this.#refresh = { message, tone }
     }
+  }
+
+  // An empty library has no table yet. Clone the inert shell before the
+  // stream prepends, so the first file has a tbody to land in.
+  ensureAdminList() {
+    if (document.getElementById("admin_media_assets")) return
+
+    const template = document.getElementById("admin_media_assets_shell")
+    const list = document.getElementById("admin_media_assets_list")
+    if (!template || !list) return
+
+    document.getElementById("admin_media_assets_empty")?.remove()
+    list.append(template.content.cloneNode(true))
   }
 
   showProgress(current, total, tone) {
