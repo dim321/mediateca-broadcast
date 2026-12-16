@@ -57,6 +57,7 @@ RSpec.describe Media::TsEncoder do
     it "keeps the landscape 1080p-height scale by default for landscape sources" do
       expect(described_class.video_filter).to eq(described_class::LANDSCAPE_VF)
       expect(described_class.video_filter(width: 1920, height: 1080)).to eq(described_class::LANDSCAPE_VF)
+      expect(described_class::LANDSCAPE_VF).to include("setsar=1")
     end
 
     it "uses a 1080x1920 padded canvas for portrait sources" do
@@ -75,8 +76,10 @@ RSpec.describe Media::TsEncoder do
     end
 
     it "keeps the landscape filter when orientation is landscape" do
-      expect(described_class.video_filter(width: 1080, height: 1920, orientation: :landscape))
-        .to eq(described_class::LANDSCAPE_VF)
+      filter = described_class.video_filter(width: 1080, height: 1920, orientation: :landscape)
+
+      expect(filter).to eq(described_class::LANDSCAPE_VF)
+      expect(filter).to include("setsar=1")
     end
 
     it "writes square SAR when a portrait source is smaller than the canvas" do
@@ -138,12 +141,28 @@ RSpec.describe Media::TsEncoder do
 
       expect(Open3).to have_received(:capture3)
       expect(ffmpeg_argv).to include("-vf", described_class::LANDSCAPE_VF)
+      expect(ffmpeg_argv[ffmpeg_argv.index("-vf") + 1]).to include("setsar=1")
     end
 
     it "passes the landscape filter when orientation is landscape" do
       described_class.call("/tmp/in.mp4", "/tmp/out.ts", width: 1080, height: 1920, orientation: :landscape)
 
       expect(ffmpeg_argv).to include("-vf", described_class::LANDSCAPE_VF)
+      expect(ffmpeg_argv[ffmpeg_argv.index("-vf") + 1]).to include("setsar=1")
+    end
+
+    it "drops audio when strip_audio is true" do
+      described_class.call("/tmp/in.mp4", "/tmp/out.ts", width: 1080, height: 1920, strip_audio: true)
+
+      expect(ffmpeg_argv).to include("-an")
+      expect(ffmpeg_argv).not_to include("-c:a")
+    end
+
+    it "keeps AAC audio when strip_audio is false" do
+      described_class.call("/tmp/in.mp4", "/tmp/out.ts", width: 1080, height: 1920, strip_audio: false)
+
+      expect(ffmpeg_argv).to include("-c:a", "aac")
+      expect(ffmpeg_argv).not_to include("-an")
     end
 
     it "raises EncodingError when ffmpeg fails" do

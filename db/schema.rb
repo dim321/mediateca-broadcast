@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_084500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -231,8 +231,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_150000) do
     t.datetime "created_at", null: false
     t.integer "duration_seconds"
     t.jsonb "metadata", default: {}, null: false
+    t.string "orientation", default: "portrait", null: false
     t.bigint "organization_id", null: false
     t.string "processing_status", default: "pending", null: false
+    t.boolean "strip_audio", default: true, null: false
     t.datetime "updated_at", null: false
     t.bigint "uploaded_by_id"
     t.string "visibility", null: false

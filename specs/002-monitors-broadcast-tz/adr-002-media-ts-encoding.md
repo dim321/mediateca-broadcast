@@ -12,13 +12,13 @@ Hub получает разные допустимые типы медиа, но
 
 - контейнер MPEG-TS;
 - H.264 High@4.1, 25 fps, `gop=25`;
-- холст по **целевой** ориентации экрана (`orientation`), а не только по геометрии
-  исходника: портретный placement — всегда холст **1080×1920** с `pad`/letterbox и
-  явным SAR 1:1 (`setsar=1` → DAR 9:16), в том числе для альбомных исходников и
-  когда кадр уже 1080×1920; альбомный placement — масштаб под высоту 1080
-  (`scale=-2:1080`). `MediaTranscodeJob` передаёт `orientation: :portrait`
-  (у `MediaAsset` нет колонки placement/orientation; `Screen#orientation`
-  известен позже). Явный `orientation: :landscape` оставляет альбомный фильтр;
+- холст по `MediaAsset#orientation` (выбор на форме загрузки, не геометрия
+  исходника): `portrait` — всегда **1080×1920** с `pad`/letterbox и `setsar=1`
+  (DAR 9:16), в том числе для альбомных исходников; `landscape` — масштаб под
+  высоту 1080 (`scale=-2:1080`) с явным `setsar=1`. `MediaTranscodeJob` читает
+  `orientation` и `strip_audio` с ассета;
+- при `strip_audio` (по умолчанию true, галочка «Удалить звук» на форме) в
+  эфирный TS аудио не пишется (`-an`); иначе AAC как раньше;
 - AAC, 48 kHz, 128 kbps;
 - video/audio PTS начинаются с нуля.
 

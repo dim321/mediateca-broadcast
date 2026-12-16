@@ -25,7 +25,33 @@ RSpec.describe MediaTranscodeJob, type: :job do
     expect(asset.broadcast_file.content_type).to eq("video/mp2t")
   end
 
-  it "passes portrait stream dimensions and portrait orientation into the encoder" do
+  it "passes asset orientation and strip_audio into the encoder" do
+    asset = create_video_asset(
+      orientation: :landscape,
+      strip_audio: false,
+      metadata: {
+        "streams" => [
+          { "codec_type" => "video", "codec_name" => "h264", "width" => 1920, "height" => 1080 }
+        ]
+      }
+    )
+    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
+      FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
+    end
+
+    described_class.perform_now(asset.id)
+
+    expect(Media::TsEncoder).to have_received(:call).with(
+      kind_of(String),
+      kind_of(String),
+      width: 1920,
+      height: 1080,
+      orientation: "landscape",
+      strip_audio: false
+    )
+  end
+
+  it "defaults strip_audio true and portrait orientation for a new video asset" do
     asset = create_video_asset(
       metadata: {
         "streams" => [
@@ -44,30 +70,8 @@ RSpec.describe MediaTranscodeJob, type: :job do
       kind_of(String),
       width: 1080,
       height: 1920,
-      orientation: :portrait
-    )
-  end
-
-  it "forces portrait orientation for landscape source dimensions" do
-    asset = create_video_asset(
-      metadata: {
-        "streams" => [
-          { "codec_type" => "video", "codec_name" => "h264", "width" => 1920, "height" => 1080 }
-        ]
-      }
-    )
-    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
-      FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
-    end
-
-    described_class.perform_now(asset.id)
-
-    expect(Media::TsEncoder).to have_received(:call).with(
-      kind_of(String),
-      kind_of(String),
-      width: 1920,
-      height: 1080,
-      orientation: :portrait
+      orientation: "portrait",
+      strip_audio: true
     )
   end
 
@@ -112,8 +116,15 @@ RSpec.describe MediaTranscodeJob, type: :job do
 
   private
 
-  def create_video_asset(metadata: {})
-    asset = build(:media_asset, organization: organization, uploaded_by: user, metadata: metadata)
+  def create_video_asset(metadata: {}, orientation: :portrait, strip_audio: true)
+    asset = build(
+      :media_asset,
+      organization: organization,
+      uploaded_by: user,
+      metadata: metadata,
+      orientation: orientation,
+      strip_audio: strip_audio
+    )
     asset.file.attach(
       io: StringIO.new("source video"),
       filename: "source.mp4",

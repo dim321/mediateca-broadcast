@@ -103,6 +103,21 @@ RSpec.describe "Admin media assets", type: :request do
     expect(organization.at_css("option[selected]")["value"]).to eq(operator_org.id.to_s)
   end
 
+  it "offers screen format and strip-audio defaults on the upload form" do
+    get admin_media_assets_path
+
+    document = Nokogiri::HTML(response.body)
+    form = document.at_css('form[data-controller="clip-upload"]')
+    orientation = form.at_css('select[name="media_asset[orientation]"]')
+    strip_audio = form.at_css('input[type="checkbox"][name="media_asset[strip_audio]"]')
+
+    expect(orientation.at_css("option[selected]")["value"]).to eq("portrait")
+    expect(orientation.at_css('option[value="landscape"]')).to be_present
+    expect(strip_audio["value"]).to eq("1")
+    expect(strip_audio["checked"]).to eq("checked")
+    expect(form.at_css('input[type="hidden"][name="media_asset[strip_audio]"]')["value"]).to eq("0")
+  end
+
   def direct_upload_blob(filename:, byte_size:, content_type:, body: nil)
     payload = body || File.binread(Rails.root.join("spec/fixtures/files/clip.mp4"))
     blob = ActiveStorage::Blob.create_before_direct_upload!(
@@ -123,6 +138,8 @@ RSpec.describe "Admin media assets", type: :request do
         media_asset: {
           organization_id: client_org.id,
           content_type: "service",
+          orientation: "landscape",
+          strip_audio: "0",
           file: video
         }
       }
@@ -132,9 +149,27 @@ RSpec.describe "Admin media assets", type: :request do
     expect(response).to redirect_to(admin_media_asset_path(asset))
     expect(asset.organization).to eq(client_org)
     expect(asset.content_type).to eq("service")
+    expect(asset.orientation).to eq("landscape")
+    expect(asset.strip_audio).to be(false)
     expect(asset.visibility).to eq("network")
     expect(asset.uploaded_by).to eq(operator)
     expect(asset.file).to be_attached
+  end
+
+  it "defaults orientation to portrait and strip_audio to true when omitted" do
+    video = fixture_file_upload("spec/fixtures/files/clip.mp4", "video/mp4")
+
+    post admin_media_assets_path, params: {
+      media_asset: {
+        organization_id: client_org.id,
+        content_type: "service",
+        file: video
+      }
+    }
+
+    asset = MediaAsset.last
+    expect(asset.orientation).to eq("portrait")
+    expect(asset.strip_audio).to be(true)
   end
 
   it "prepends the new file into the list when the upload asks for a stream" do

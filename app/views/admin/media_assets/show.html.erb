@@ -56,6 +56,14 @@
       <dd class="mt-1 text-sm text-gray-900"><%= admin_enum_label(@media_asset, :content_type) %></dd>
     </div>
     <div>
+      <dt class="text-sm font-medium text-gray-500"><%= MediaAsset.human_attribute_name(:orientation) %></dt>
+      <dd class="mt-1 text-sm text-gray-900"><%= admin_enum_label(@media_asset, :orientation) %></dd>
+    </div>
+    <div>
+      <dt class="text-sm font-medium text-gray-500"><%= MediaAsset.human_attribute_name(:strip_audio) %></dt>
+      <dd class="mt-1 text-sm text-gray-900"><%= admin_boolean(@media_asset.strip_audio) %></dd>
+    </div>
+    <div>
       <dt class="text-sm font-medium text-gray-500"><%= MediaAsset.human_attribute_name(:visibility) %></dt>
       <dd class="mt-1 text-sm text-gray-900"><%= admin_enum_label(@media_asset, :visibility) %></dd>
     </div>

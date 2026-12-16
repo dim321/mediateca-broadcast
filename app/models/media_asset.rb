@@ -10,7 +10,9 @@
 #  content_validated_at    :datetime
 #  duration_seconds        :integer
 #  metadata                :jsonb            not null
+#  orientation             :string           default("portrait"), not null
 #  processing_status       :string           default("pending"), not null
+#  strip_audio             :boolean          default(TRUE), not null
 #  visibility              :string           not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
@@ -162,10 +164,17 @@ class MediaAsset < ApplicationRecord
     network: "network"
   }, prefix: true
 
+  # Target broadcast canvas (Screen#orientation). Chosen on upload; drives TsEncoder.
+  enum :orientation, {
+    portrait: "portrait",
+    landscape: "landscape"
+  }, default: :portrait
+
   validates :organization, presence: true
   validates :content_kind, presence: true, on: :create
   validates :content_type, presence: true
   validates :visibility, presence: true
+  validates :orientation, presence: true
   validate :file_must_be_present_and_allowed, on: :create
   validate :file_size_within_limit, on: :create
 

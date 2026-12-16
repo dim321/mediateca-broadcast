@@ -13,5 +13,11 @@
   label.floating-label.w-full.lg:w-56
     = f.select :visibility, MediaAsset.visibilities.keys.map { |k| [t("media_assets.index.visibilities.#{k}"), k] }, { include_blank: t("media_assets.index.visibility_blank") }, class: "select select-bordered w-full", required: true
     span = t("media_assets.index.visibility_label")
+  label.floating-label.w-full.lg:w-48
+    = f.select :orientation, MediaAsset.orientations.keys.map { |k| [t("enums.media_asset.orientation.#{k}"), k] }, {}, class: "select select-bordered w-full", required: true
+    span = MediaAsset.human_attribute_name(:orientation)
+  label.flex.items-center.gap-2.w-full.lg:w-auto.cursor-pointer
+    = f.check_box :strip_audio, { class: "checkbox checkbox-sm", checked: media_asset.strip_audio != false }, "1", "0"
+    span.text-sm = MediaAsset.human_attribute_name(:strip_audio)
   = f.submit t("media_assets.index.upload_submit"), class: "btn btn-primary shrink-0", data: { clip_upload_target: "submit" }
   p.w-full.text-sm data-clip-upload-target="status" hidden="hidden" aria-live="polite"

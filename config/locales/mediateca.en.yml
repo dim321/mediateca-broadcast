@@ -509,7 +509,9 @@ en:
         content_kind: Content type
         content_type: Placement type
         file: File
+        orientation: Screen format
         processing_status: Processing status
+        strip_audio: Remove audio
         visibility: Visibility
       media_plan:
         broadcast_point_group: Screen group
@@ -1254,6 +1256,9 @@ en:
         commercial: Commercial
         neutral: Neutral
         service: Service
+      orientation:
+        portrait: Portrait
+        landscape: Landscape
       processing_status:
         pending: Pending processing
         processing: Processing
@@ -1379,9 +1384,11 @@ en:
         duration_seconds: Duration, seconds
         file: File
         metadata: Metadata
+        orientation: Screen format
         organization: Organization
         preview: Preview
         processing_status: Processing status
+        strip_audio: Remove audio
         rotations: Rotations
         visibility: Visibility
       media_plan:
