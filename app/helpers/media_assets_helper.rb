@@ -85,4 +85,24 @@ module MediaAssetsHelper
     source = media_asset.file.attached? ? media_asset.file.filename.to_s : "—"
     "#{source} · #{media_asset_broadcast_label(media_asset)} · #{media_asset_validation_label(media_asset)}"
   end
+
+  # Admin media library: persisted Media::MetadataExtractor probe of broadcast_file.
+  def media_asset_broadcast_probe_summary(media_asset)
+    probe = media_asset.metadata.is_a?(Hash) ? media_asset.metadata["broadcast_file"] : nil
+    return t("admin.media_assets.broadcast_probe.absent") if probe.blank?
+
+    width = probe["width"]
+    height = probe["height"]
+    sar = probe["sample_aspect_ratio"].presence
+    dar = probe["display_aspect_ratio"].presence
+    return t("admin.media_assets.broadcast_probe.absent") if width.blank? && height.blank? && sar.blank? && dar.blank?
+
+    parts = []
+    if width.present? && height.present?
+      parts << t("admin.media_assets.broadcast_probe.dimensions", width: width, height: height)
+    end
+    parts << t("admin.media_assets.broadcast_probe.sar", value: sar) if sar.present?
+    parts << t("admin.media_assets.broadcast_probe.dar", value: dar) if dar.present?
+    safe_join(parts, tag.br)
+  end
 end

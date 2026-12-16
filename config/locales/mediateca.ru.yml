@@ -954,6 +954,12 @@ ru:
     media_assets:
       filters:
         any: Все
+      broadcast_probe:
+        column: Параметры эфира
+        absent: "—"
+        dimensions: "%{width}×%{height}"
+        sar: "SAR %{value}"
+        dar: "DAR %{value}"
       upload_title: Загрузка файлов
       upload_submit: Загрузить
       upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу и идёт одновременно. Когда все файлы догрузятся, они сохраняются сами.
