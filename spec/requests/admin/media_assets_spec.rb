@@ -20,6 +20,39 @@ RSpec.describe "Admin media assets", type: :request do
     expect(response.body).to include("1x1.png")
   end
 
+  it "shows persisted broadcast_file probe fields on the index" do
+    create(
+      :media_asset,
+      :with_mp4_file,
+      :ready,
+      organization: client_org,
+      metadata: {
+        "broadcast_file" => {
+          "width" => 1080,
+          "height" => 1920,
+          "sample_aspect_ratio" => "1:1",
+          "display_aspect_ratio" => "9:16"
+        }
+      }
+    )
+
+    get admin_media_assets_path
+
+    expect(response.body).to include(I18n.t("admin.media_assets.broadcast_probe.column"))
+    expect(response.body).to include("1080×1920")
+    expect(response.body).to include("SAR 1:1")
+    expect(response.body).to include("DAR 9:16")
+  end
+
+  it "shows an em dash when broadcast_file probe metadata is missing" do
+    create(:media_asset, :with_png_file, :ready, organization: client_org, metadata: {})
+
+    get admin_media_assets_path
+
+    expect(response.body).to include(I18n.t("admin.media_assets.broadcast_probe.column"))
+    expect(response.body).to include(I18n.t("admin.media_assets.broadcast_probe.absent"))
+  end
+
   it "offers a multi-file upload form that starts direct uploads together" do
     get admin_media_assets_path
 

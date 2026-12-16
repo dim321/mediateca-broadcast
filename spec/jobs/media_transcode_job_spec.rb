@@ -25,6 +25,40 @@ RSpec.describe MediaTranscodeJob, type: :job do
     expect(asset.broadcast_file.content_type).to eq("video/mp2t")
   end
 
+  it "stores broadcast_file probe fields in metadata after encode" do
+    asset = create_video_asset
+    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
+      FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
+    end
+    allow(Media::MetadataExtractor).to receive(:call).and_return(
+      Media::MetadataExtractor::Result.new(
+        duration_seconds: 10,
+        metadata: {
+          "streams" => [
+            {
+              "codec_type" => "video",
+              "codec_name" => "h264",
+              "width" => 1080,
+              "height" => 1920,
+              "sample_aspect_ratio" => "1:1",
+              "display_aspect_ratio" => "9:16"
+            }
+          ]
+        },
+        refined_content_kind: "video"
+      )
+    )
+
+    described_class.perform_now(asset.id)
+
+    expect(asset.reload.metadata["broadcast_file"]).to eq(
+      "width" => 1080,
+      "height" => 1920,
+      "sample_aspect_ratio" => "1:1",
+      "display_aspect_ratio" => "9:16"
+    )
+  end
+
   it "passes asset orientation and strip_audio into the encoder" do
     asset = create_video_asset(
       orientation: :landscape,

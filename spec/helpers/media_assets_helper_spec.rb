@@ -47,6 +47,39 @@ RSpec.describe MediaAssetsHelper, type: :helper do
     end
   end
 
+  describe "#media_asset_broadcast_probe_summary" do
+    it "renders dimensions, SAR, and DAR when metadata is present" do
+      asset = create(
+        :media_asset,
+        :with_mp4_file,
+        :ready,
+        organization: organization,
+        uploaded_by: user,
+        metadata: {
+          "broadcast_file" => {
+            "width" => 1080,
+            "height" => 1920,
+            "sample_aspect_ratio" => "1:1",
+            "display_aspect_ratio" => "9:16"
+          }
+        }
+      )
+
+      html = helper.media_asset_broadcast_probe_summary(asset)
+
+      expect(html).to include("1080×1920", "SAR 1:1", "DAR 9:16")
+      expect(html).to match(/<br\s*\/?>/)
+    end
+
+    it "shows an em dash when broadcast_file probe metadata is absent" do
+      asset = create(:media_asset, :with_png_file, :ready, organization: organization, uploaded_by: user, metadata: {})
+
+      expect(helper.media_asset_broadcast_probe_summary(asset)).to eq(
+        I18n.t("admin.media_assets.broadcast_probe.absent")
+      )
+    end
+  end
+
   describe "#media_asset_select_label" do
     it "joins source filename and broadcast label" do
       asset = create(:media_asset, :with_mp4_file, :with_broadcast_ts, :ready, organization: organization, uploaded_by: user)

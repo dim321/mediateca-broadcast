@@ -7,6 +7,17 @@ module Media
   class MetadataExtractor
     Result = Data.define(:duration_seconds, :metadata, :refined_content_kind)
 
+    STREAM_KEYS = %w[
+      codec_type
+      codec_name
+      width
+      height
+      sample_aspect_ratio
+      display_aspect_ratio
+    ].freeze
+
+    BROADCAST_FILE_KEYS = %w[width height sample_aspect_ratio display_aspect_ratio].freeze
+
     class << self
       def call(path, declared_content_type: nil)
         stdout, _stderr, status = Open3.capture3(
@@ -23,7 +34,7 @@ module Media
         duration_seconds = format["duration"].present? ? format["duration"].to_f.to_i : nil
         metadata = {
           "format" => format.slice("format_name", "bit_rate"),
-          "streams" => streams.map { |s| s.slice("codec_type", "codec_name", "width", "height") }
+          "streams" => streams.map { |s| s.slice(*STREAM_KEYS) }
         }
 
         refined = refine_kind_from_streams(streams, declared_content_type:)
@@ -35,6 +46,15 @@ module Media
         )
       rescue JSON::ParserError => e
         fallback_result(declared_content_type:, error: e.message)
+      end
+
+      # Compact probe of the first video stream for MediaAsset#metadata["broadcast_file"].
+      def broadcast_file_fields(metadata)
+        streams = Array(metadata.is_a?(Hash) ? metadata["streams"] : nil)
+        video = streams.find { |stream| stream["codec_type"] == "video" }
+        return {} if video.blank?
+
+        video.slice(*BROADCAST_FILE_KEYS).compact
       end
 
       private

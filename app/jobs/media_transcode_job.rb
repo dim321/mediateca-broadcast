@@ -16,6 +16,7 @@ class MediaTranscodeJob < ApplicationJob
     orientation = media_asset.orientation
     strip_audio = media_asset.strip_audio
 
+    broadcast_probe = {}
     media_asset.file.blob.open(tmpdir: Dir.tmpdir) do |input_file|
       Tempfile.create([ "broadcast", ".ts" ]) do |output_file|
         output_file.close
@@ -28,10 +29,14 @@ class MediaTranscodeJob < ApplicationJob
           strip_audio:
         )
         attach_broadcast_file(media_asset, output_file.path)
+        broadcast_probe = probe_broadcast_file(output_file.path)
       end
     end
 
-    media_asset.update!(processing_status: :ready)
+    media_asset.update!(
+      processing_status: :ready,
+      metadata: media_asset.metadata.merge("broadcast_file" => broadcast_probe)
+    )
   rescue StandardError => e
     raise if Media::StorageErrors.network?(e)
 
@@ -48,6 +53,11 @@ class MediaTranscodeJob < ApplicationJob
         content_type: "video/mp2t"
       )
     end
+  end
+
+  def probe_broadcast_file(path)
+    result = Media::MetadataExtractor.call(path, declared_content_type: "video/mp2t")
+    Media::MetadataExtractor.broadcast_file_fields(result.metadata)
   end
 
   def handle_failure(media_asset_id, error)

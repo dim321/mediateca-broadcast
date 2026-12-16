@@ -11,6 +11,7 @@
           <th scope="col" class="px-6 py-3"><%= sort_link @q, :content_kind %></th>
           <th scope="col" class="px-6 py-3"><%= sort_link @q, :content_type %></th>
           <th scope="col" class="px-6 py-3"><%= sort_link @q, :processing_status %></th>
+          <th scope="col" class="px-6 py-3"><%= t("admin.media_assets.broadcast_probe.column") %></th>
           <th scope="col" class="px-6 py-3"><%= t("media_assets.index.columns.content_validation") %></th>
           <th scope="col" class="px-6 py-3"><span class="sr-only"><%= t("admin.chrome.actions") %></span></th>
         </tr>
@@ -49,6 +50,7 @@
                   aria: { label: MediaAsset.human_attribute_name(:processing_status) },
                   onchange: "this.form.requestSubmit()" %>
           </th>
+          <th scope="col" class="px-4 py-3" aria-hidden="true"></th>
           <th scope="col" class="px-4 py-3">
             <%= f.select :content_validated_eq, media_asset_validation_filter_options,
                   { include_blank: t("admin.media_assets.filters.any") },

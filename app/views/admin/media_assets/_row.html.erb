@@ -6,6 +6,7 @@
   <td class="px-6 py-4"><%= admin_enum_label(media_asset, :content_kind) %></td>
   <td class="px-6 py-4"><%= admin_enum_label(media_asset, :content_type) %></td>
   <td class="px-6 py-4"><%= admin_enum_label(media_asset, :processing_status) %></td>
+  <td class="px-6 py-4 whitespace-nowrap font-mono text-xs text-gray-700"><%= media_asset_broadcast_probe_summary(media_asset) %></td>
   <td class="px-6 py-4"><%= media_asset_validation_label(media_asset) %></td>
   <td class="px-6 py-4 text-right whitespace-nowrap">
     <%= link_to t("admin.chrome.show"), admin_media_asset_path(media_asset), class: "font-medium text-blue-700 hover:underline me-3" %>
