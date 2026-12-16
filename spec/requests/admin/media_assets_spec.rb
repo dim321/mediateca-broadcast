@@ -147,12 +147,14 @@ RSpec.describe "Admin media assets", type: :request do
 
     asset = MediaAsset.last
     expect(response).to redirect_to(admin_media_asset_path(asset))
-    expect(asset.organization).to eq(client_org)
-    expect(asset.content_type).to eq("service")
-    expect(asset.orientation).to eq("landscape")
-    expect(asset.strip_audio).to be(false)
-    expect(asset.visibility).to eq("network")
-    expect(asset.uploaded_by).to eq(operator)
+    expect(asset).to have_attributes(
+      organization: client_org,
+      content_type: "service",
+      orientation: "landscape",
+      strip_audio: false,
+      visibility: "network",
+      uploaded_by: operator
+    )
     expect(asset.file).to be_attached
   end
 
