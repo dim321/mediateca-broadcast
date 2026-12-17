@@ -357,7 +357,9 @@ RSpec.describe "Admin stations", type: :request do
   it "renders the current playlist starts_at without offset, source, or media plan columns" do
     bangkok = create(:location, time_zone: "Asia/Bangkok")
     station = create(:station, location: bangkok)
-    anchor = Time.find_zone!("Asia/Bangkok").local(2026, 9, 2, 0, 0, 0)
+    zone = Time.find_zone!("Asia/Bangkok")
+    now = zone.local(2026, 9, 2, 12, 0, 0)
+    anchor = zone.local(2026, 9, 2, 0, 0, 0)
     playlist = create(
       :playlist,
       station: station,
@@ -365,16 +367,72 @@ RSpec.describe "Admin stations", type: :request do
       status: "current",
       broadcast_day_starts_at: anchor
     )
-    create(:playlist_item, playlist: playlist, offset_seconds: 90, source_kind: "filler", position: 1)
+    create(:playlist_item, playlist: playlist, offset_seconds: 12.hours.to_i, source_kind: "filler", position: 1)
 
-    get admin_station_path(station), params: { date: "2026-09-02" }
+    travel_to(now) do
+      get admin_station_path(station), params: { date: "2026-09-02" }
+    end
 
     expect(response).to have_http_status(:success)
-    expect(response.body).to include((anchor + 90.seconds).in_time_zone("Asia/Bangkok").iso8601)
+    expect(response.body).to include((anchor + 12.hours).in_time_zone("Asia/Bangkok").iso8601)
     expect(response.body).to include(I18n.t("activerecord.attributes.playlist_item.starts_at"))
     expect(response.body).not_to include(I18n.t("activerecord.attributes.playlist_item.offset_seconds"))
     expect(response.body).not_to include(I18n.t("activerecord.attributes.playlist_item.source_kind"))
     expect(response.body).not_to include(I18n.t("activerecord.attributes.playlist_item.media_plan"))
+  end
+
+  it "defaults the station playlist table to items overlapping now ±30 minutes" do
+    bangkok = create(:location, time_zone: "Asia/Bangkok")
+    station = create(:station, location: bangkok)
+    zone = Time.find_zone!("Asia/Bangkok")
+    now = zone.local(2026, 9, 2, 12, 0, 0)
+    anchor = zone.local(2026, 9, 2, 0, 0, 0)
+    playlist = create(
+      :playlist,
+      station: station,
+      for_date: Date.new(2026, 9, 2),
+      status: "current",
+      broadcast_day_starts_at: anchor
+    )
+    near = create(:playlist_item, playlist: playlist, offset_seconds: 12.hours.to_i, duration_seconds: 10, position: 1)
+    far = create(:playlist_item, playlist: playlist, offset_seconds: 3.hours.to_i, duration_seconds: 10, position: 2)
+
+    travel_to(now) do
+      get admin_station_path(station), params: { date: "2026-09-02" }
+    end
+
+    document = Nokogiri::HTML(response.body)
+    rows = document.css("[data-testid='station-playlist-items'] tr[data-playlist-item-id]")
+    expect(rows.map { |row| row["data-playlist-item-id"] }).to eq([ near.id.to_s ])
+    expect(response.body).not_to include(%(data-playlist-item-id="#{far.id}"))
+    expect(response.body).to include(I18n.t("admin.stations.show_full_playlist"))
+    expect(document.at_css(%(a[href="#{admin_station_path(station, date: "2026-09-02", full_playlist: 1)}"]))).to be_present
+  end
+
+  it "shows the full station playlist when full_playlist=1" do
+    bangkok = create(:location, time_zone: "Asia/Bangkok")
+    station = create(:station, location: bangkok)
+    zone = Time.find_zone!("Asia/Bangkok")
+    now = zone.local(2026, 9, 2, 12, 0, 0)
+    anchor = zone.local(2026, 9, 2, 0, 0, 0)
+    playlist = create(
+      :playlist,
+      station: station,
+      for_date: Date.new(2026, 9, 2),
+      status: "current",
+      broadcast_day_starts_at: anchor
+    )
+    near = create(:playlist_item, playlist: playlist, offset_seconds: 12.hours.to_i, duration_seconds: 10, position: 1)
+    far = create(:playlist_item, playlist: playlist, offset_seconds: 3.hours.to_i, duration_seconds: 10, position: 2)
+
+    travel_to(now) do
+      get admin_station_path(station), params: { date: "2026-09-02", full_playlist: 1 }
+    end
+
+    document = Nokogiri::HTML(response.body)
+    rows = document.css("[data-testid='station-playlist-items'] tr[data-playlist-item-id]")
+    expect(rows.map { |row| row["data-playlist-item-id"] }).to eq([ near.id.to_s, far.id.to_s ])
+    expect(response.body).not_to include(I18n.t("admin.stations.show_full_playlist"))
   end
 
   it "does not render a portrait template select on new" do

@@ -52,10 +52,10 @@
     </dl>
   <% end %>
 
-  <% items = @playlist&.items&.sort_by(&:position) || [] %>
+  <% items = @playlist_items || [] %>
   <% zone = @station.location.time_zone %>
   <% if items.any? %>
-    <div class="relative overflow-x-auto">
+    <div class="relative overflow-x-auto" data-testid="station-playlist-items">
       <table class="w-full text-sm text-left text-gray-500">
         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
           <tr>
@@ -70,7 +70,7 @@
           <% items.each do |item| %>
             <% anchor = @playlist.broadcast_day_starts_at %>
             <% starts_at = anchor && (anchor + item.offset_seconds.seconds).in_time_zone(zone) %>
-            <tr class="bg-white border-b">
+            <tr class="bg-white border-b" data-playlist-item-id="<%= item.id %>">
               <td class="px-4 py-3"><%= item.position %></td>
               <td class="px-4 py-3"><%= starts_at&.iso8601 || t("admin.crud.none") %></td>
               <td class="px-4 py-3"><%= item.duration_seconds %></td>
@@ -84,8 +84,19 @@
         </tbody>
       </table>
     </div>
+  <% elsif @playlist_has_items %>
+    <p class="text-sm text-gray-500"><%= t("admin.stations.playlist_near_now_empty") %></p>
   <% else %>
     <p class="text-sm text-gray-500"><%= t("admin.stations.closed_day") %></p>
+  <% end %>
+
+  <% if !@show_full_playlist && @playlist_has_items %>
+    <div class="mt-4">
+      <%= link_to t("admin.stations.show_full_playlist"),
+            admin_station_path(@station, date: @playlist_date.iso8601, full_playlist: 1),
+            class: admin_secondary_button_class,
+            data: { testid: "show-full-playlist" } %>
+    </div>
   <% end %>
 </div>
 
