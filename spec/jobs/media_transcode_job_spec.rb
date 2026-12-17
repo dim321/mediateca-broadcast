@@ -148,6 +148,54 @@ RSpec.describe MediaTranscodeJob, type: :job do
     expect(asset.broadcast_file).not_to be_attached
   end
 
+  it "reprobes an already attached broadcast_file without re-encoding" do
+    asset = create_video_asset
+    asset.broadcast_file.attach(
+      io: File.open(Rails.root.join("spec/fixtures/files/broadcast.ts")),
+      filename: "source.ts",
+      content_type: "video/mp2t"
+    )
+    asset.update!(processing_status: :ready, metadata: {})
+    allow(Media::TsEncoder).to receive(:call)
+    allow(Media::BroadcastFileProbe).to receive(:call) do |media_asset|
+      media_asset.update!(
+        metadata: media_asset.metadata.merge(
+          "broadcast_file" => {
+            "width" => 1080,
+            "height" => 1920,
+            "sample_aspect_ratio" => "1:1",
+            "display_aspect_ratio" => "9:16"
+          }
+        )
+      )
+    end
+
+    described_class.perform_now(asset.id)
+
+    expect(Media::TsEncoder).not_to have_received(:call)
+    expect(Media::BroadcastFileProbe).to have_received(:call)
+    expect(asset.reload.metadata["broadcast_file"]).to include("width" => 1080, "height" => 1920)
+    expect(asset.broadcast_file).to be_attached
+  end
+
+  it "stays ready and enqueues probe retry when post-encode probe is empty" do
+    asset = create_video_asset
+    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
+      FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
+    end
+    allow(Media::BroadcastFileProbe).to receive(:fields_from_path)
+      .and_raise(Media::BroadcastFileProbe::ProbeFailed, "ffprobe_failed")
+    clear_enqueued_jobs
+
+    described_class.perform_now(asset.id)
+
+    asset.reload
+    expect(asset).to be_ready
+    expect(asset.broadcast_file).to be_attached
+    expect(asset.metadata["broadcast_file"]).to be_blank
+    expect(Media::BroadcastFileProbeJob).to have_been_enqueued.with(asset.id)
+  end
+
   private
 
   def create_video_asset(metadata: {}, orientation: :portrait, strip_audio: true)
