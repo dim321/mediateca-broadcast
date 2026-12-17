@@ -41,7 +41,8 @@ module AdminHelper
     },
     {
       items: [
-        { key: :play_logs, path: :admin_play_logs_path, controllers: %w[admin/play_logs] }
+        { key: :play_logs, path: :admin_play_logs_path, controllers: %w[admin/play_logs] },
+        { key: :solid_queue, path: :admin_solid_queue_path, controllers: %w[admin/solid_queue] }
       ]
     },
     {

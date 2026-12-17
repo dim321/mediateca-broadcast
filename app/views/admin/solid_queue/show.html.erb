@@ -1,0 +1,140 @@
+<% content_for :title, t("admin.nav.solid_queue") %>
+<div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-semibold text-gray-900"><%= t("admin.nav.solid_queue") %></h1>
+    <p class="mt-1 text-sm text-gray-500"><%= t("admin.solid_queue.subtitle") %></p>
+  </div>
+  <%= link_to t("admin.solid_queue.refresh"), admin_solid_queue_path, class: admin_secondary_button_class %>
+</div>
+
+<% unless @snapshot.available %>
+  <div class="p-4 mb-4 text-sm text-yellow-800 rounded-lg bg-yellow-50" role="status">
+    <%= t("admin.solid_queue.unavailable") %>
+  </div>
+<% end %>
+
+<div class="grid grid-cols-2 gap-3 mb-6 md:grid-cols-3 xl:grid-cols-6">
+  <% [
+    [ :pending, @snapshot.counts.pending ],
+    [ :claimed, @snapshot.counts.claimed ],
+    [ :failed, @snapshot.counts.failed ],
+    [ :scheduled, @snapshot.counts.scheduled ],
+    [ :blocked, @snapshot.counts.blocked ],
+    [ :processes, @snapshot.counts.processes ]
+  ].each do |key, value| %>
+    <div class="bg-white border border-gray-200 rounded-lg p-4" data-testid="solid-queue-count-<%= key %>">
+      <dt class="text-sm font-medium text-gray-500"><%= t("admin.solid_queue.counts.#{key}") %></dt>
+      <dd class="mt-1 text-2xl font-semibold text-gray-900"><%= value %></dd>
+    </div>
+  <% end %>
+</div>
+
+<section class="mb-8">
+  <h2 class="mb-3 text-lg font-medium text-gray-900"><%= t("admin.solid_queue.sections.processes") %></h2>
+  <% if @snapshot.processes.empty? %>
+    <p class="text-sm text-gray-500"><%= t("admin.solid_queue.empty.processes") %></p>
+  <% else %>
+    <div class="relative overflow-x-auto shadow-md sm:rounded-lg bg-white">
+      <table class="w-full text-sm text-left text-gray-500">
+        <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+          <tr>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.name") %></th>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.kind") %></th>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.hostname") %></th>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.pid") %></th>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.last_heartbeat") %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @snapshot.processes.each do |process| %>
+            <tr class="bg-white border-b hover:bg-gray-50">
+              <td class="px-4 py-3 font-medium text-gray-900"><%= process.name %></td>
+              <td class="px-4 py-3"><%= process.kind %></td>
+              <td class="px-4 py-3"><%= process.hostname.presence || t("admin.crud.none") %></td>
+              <td class="px-4 py-3"><%= process.pid %></td>
+              <td class="px-4 py-3"><%= l(process.last_heartbeat_at, format: :long) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>
+
+<section class="mb-8">
+  <h2 class="mb-3 text-lg font-medium text-gray-900"><%= t("admin.solid_queue.sections.failed") %></h2>
+  <% if @snapshot.failed_executions.empty? %>
+    <p class="text-sm text-gray-500"><%= t("admin.solid_queue.empty.failed") %></p>
+  <% else %>
+    <div class="relative overflow-x-auto shadow-md sm:rounded-lg bg-white">
+      <table class="w-full text-sm text-left text-gray-500">
+        <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+          <tr>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.job") %></th>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.queue") %></th>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.error") %></th>
+            <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.created_at") %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @snapshot.failed_executions.each do |execution| %>
+            <tr class="bg-white border-b hover:bg-gray-50">
+              <td class="px-4 py-3 font-medium text-gray-900"><%= execution.job.class_name %></td>
+              <td class="px-4 py-3"><%= execution.job.queue_name %></td>
+              <td class="px-4 py-3 font-mono text-xs text-red-700 break-all"><%= truncate([ execution.exception_class, execution.message ].compact.join(": "), length: 160) %></td>
+              <td class="px-4 py-3"><%= l(execution.created_at, format: :short) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>
+
+<% [
+  [ :pending, @snapshot.ready_executions ],
+  [ :claimed, @snapshot.claimed_executions ],
+  [ :scheduled, @snapshot.scheduled_executions ]
+].each do |section_key, rows| %>
+  <section class="mb-8">
+    <h2 class="mb-3 text-lg font-medium text-gray-900"><%= t("admin.solid_queue.sections.#{section_key}") %></h2>
+    <% if rows.empty? %>
+      <p class="text-sm text-gray-500"><%= t("admin.solid_queue.empty.#{section_key}") %></p>
+    <% else %>
+      <div class="relative overflow-x-auto shadow-md sm:rounded-lg bg-white">
+        <table class="w-full text-sm text-left text-gray-500">
+          <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+            <tr>
+              <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.job") %></th>
+              <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.queue") %></th>
+              <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.priority") %></th>
+              <% if section_key == :claimed %>
+                <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.process") %></th>
+              <% elsif section_key == :scheduled %>
+                <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.scheduled_at") %></th>
+              <% else %>
+                <th scope="col" class="px-4 py-3"><%= t("admin.solid_queue.columns.created_at") %></th>
+              <% end %>
+            </tr>
+          </thead>
+          <tbody>
+            <% rows.each do |execution| %>
+              <tr class="bg-white border-b hover:bg-gray-50">
+                <td class="px-4 py-3 font-medium text-gray-900"><%= execution.job.class_name %></td>
+                <td class="px-4 py-3"><%= execution.job.queue_name %></td>
+                <td class="px-4 py-3"><%= execution.job.priority %></td>
+                <% if section_key == :claimed %>
+                  <td class="px-4 py-3"><%= execution.process&.name || t("admin.crud.none") %></td>
+                <% elsif section_key == :scheduled %>
+                  <td class="px-4 py-3"><%= l(execution.scheduled_at, format: :short) %></td>
+                <% else %>
+                  <td class="px-4 py-3"><%= l(execution.created_at, format: :short) %></td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+<% end %>

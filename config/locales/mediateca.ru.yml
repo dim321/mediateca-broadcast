@@ -948,9 +948,52 @@ ru:
       media_assets: Медиафайлы
       media_plans: Медиапланы
       organizations: Организации
+      play_logs: Журнал эфира
       rotation_items: Элементы ротаций
       rotations: Ротации
+      screen_tags: Теги экранов
       screens: Экраны
+      service_themes: Тематики
+      solid_queue: Очередь Solid Queue
+      stations: Станции
+      tags: Теги
+      users: Пользователи
+    solid_queue:
+      subtitle: Текущее состояние из БД Solid Queue (не из процессов web).
+      refresh: Обновить
+      unavailable: Таблицы Solid Queue недоступны на текущем подключении. На mediamodus джобы в контейнере bin/jobs; web читает ту же queue-БД.
+      counts:
+        pending: В очереди
+        claimed: В работе
+        failed: Ошибки
+        scheduled: Отложенные
+        blocked: Заблокированные
+        processes: Процессы
+      sections:
+        processes: Процессы воркеров
+        failed: Задачи с ошибкой
+        pending: В очереди (ready)
+        claimed: В работе (claimed)
+        scheduled: Отложенные (scheduled)
+      empty:
+        processes: Нет зарегистрированных процессов Solid Queue.
+        failed: Нет задач с ошибкой.
+        pending: Очередь ready пуста.
+        claimed: Нет задач в работе.
+        scheduled: Нет отложенных задач.
+      columns:
+        name: Имя
+        kind: Тип
+        hostname: Хост
+        pid: PID
+        last_heartbeat: Последний heartbeat
+        job: Класс
+        queue: Очередь
+        error: Ошибка
+        created_at: Создано
+        priority: Приоритет
+        process: Процесс
+        scheduled_at: Запуск
     media_assets:
       filters:
         any: Все
@@ -987,15 +1030,6 @@ ru:
       index:
         brand: Бренд
         business_sphere: Сфера деятельности
-      play_logs: Журнал эфира
-      rotation_items: Элементы ротаций
-      rotations: Ротации
-      screen_tags: Теги экранов
-      screens: Экраны
-      service_themes: Тематики
-      stations: Станции
-      tags: Теги
-      users: Пользователи
     broadcast_portraits:
       add_block: Добавить блок
       blocks: Блоки

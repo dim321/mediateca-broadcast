@@ -39,7 +39,7 @@ RSpec.describe AdminHelper, type: :helper do
     end
 
     it "keeps remaining nav items outside named groups" do
-      expect(ungrouped_item_keys).to eq(%i[play_logs])
+      expect(ungrouped_item_keys).to eq(%i[play_logs solid_queue])
     end
   end
 
