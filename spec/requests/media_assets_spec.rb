@@ -157,7 +157,7 @@ RSpec.describe "MediaAssets", type: :request do
       expect(ProcessMediaMetadataJob).to have_received(:perform_later).with(MediaAsset.last.id)
     end
 
-    it "starts selected files on the shared parallel direct uploader" do
+    it "starts selected files on the shared concurrency-limited direct uploader" do
       get media_assets_path
 
       form = Nokogiri::HTML(response.body).at_css("#media_asset_upload_form")
@@ -173,6 +173,16 @@ RSpec.describe "MediaAssets", type: :request do
         I18n.t("media_assets.index.upload_too_many"),
         I18n.t("media_assets.index.upload_multiple_hint")
       )
+    end
+
+    it "limits multi-file DirectUpload concurrency to two" do
+      get media_assets_path
+
+      form = Nokogiri::HTML(response.body).at_css("#media_asset_upload_form")
+
+      expect(form["data-clip-upload-concurrency-value"]).to eq("2")
+      expect(I18n.t("media_assets.index.upload_multiple_hint")).to include("по два файла")
+      expect(I18n.t("media_assets.index.upload_multiple_hint", locale: :en)).to include("two at a time")
     end
 
     it "points the cabinet file field at direct upload" do

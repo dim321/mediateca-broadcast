@@ -53,7 +53,7 @@ RSpec.describe "Admin media assets", type: :request do
     expect(response.body).to include(I18n.t("admin.media_assets.broadcast_probe.absent"))
   end
 
-  it "offers a multi-file upload form that starts direct uploads together" do
+  it "offers a multi-file upload form with concurrency-limited direct uploads" do
     get admin_media_assets_path
 
     document = Nokogiri::HTML(response.body)
@@ -72,6 +72,16 @@ RSpec.describe "Admin media assets", type: :request do
       I18n.t("admin.media_assets.upload_progress"),
       I18n.t("admin.media_assets.upload_too_many")
     )
+  end
+
+  it "limits multi-file DirectUpload concurrency to two" do
+    get admin_media_assets_path
+
+    form = Nokogiri::HTML(response.body).at_css('form[data-controller="clip-upload"]')
+
+    expect(form["data-clip-upload-concurrency-value"]).to eq("2")
+    expect(I18n.t("admin.media_assets.upload_multiple_hint")).to include("по два файла")
+    expect(I18n.t("admin.media_assets.upload_multiple_hint", locale: :en)).to include("two at a time")
   end
 
   it "keeps an empty library ready for the first uploaded row" do

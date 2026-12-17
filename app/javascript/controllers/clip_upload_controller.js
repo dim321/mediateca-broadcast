@@ -8,7 +8,8 @@ const STATUS_KEY = "clip-upload-status"
 // Multi-file upload for cabinet media, admin media, and service-theme folders.
 // One selected file keeps the normal form submit: multipart, or ActiveStorage
 // direct upload when the file field has data-direct-upload-url.
-// Two or more files start storage together, as soon as they are selected.
+// Two or more files start storage as soon as they are selected, with at most
+// `concurrency` DirectUpload PUTs in flight (default 2).
 // With autoStart (neutral theme folder), any selection of 1–20 files starts
 // storage and posts immediately — no separate Upload click.
 // With commitWhenStored (admin media library), storage starts for 1–20 files
@@ -24,6 +25,7 @@ export default class extends Controller {
   static targets = [ "input", "status", "submit" ]
   static values = {
     maxFiles: { type: Number, default: 20 },
+    concurrency: { type: Number, default: 2 },
     fileParam: { type: String, default: "clip[file]" },
     surface: { type: String, default: "admin" },
     autoStart: { type: Boolean, default: false },
@@ -151,7 +153,8 @@ export default class extends Controller {
     const generation = ++this.#generation
     let settled = 0
     let failed = 0
-    const uploads = files.map(file => this.uploadToStorage(file).then(signedId => {
+    const uploads = this.uploadWithConcurrency(files, async file => {
+      const signedId = await this.uploadToStorage(file)
       if (generation !== this.#generation) {
         return { signedId: null, ignored: true }
       }
@@ -165,10 +168,47 @@ export default class extends Controller {
         queueMicrotask(() => this.commitStoredBatch(files, generation))
       }
       return { file, signedId }
-    }))
+    })
 
     this.#batch = { generation, uploads }
     this.showProgress(0, files.length, "progress")
+  }
+
+  // At most `concurrency` DirectUpload PUTs in flight. Each returned promise
+  // still settles as soon as that file finishes, so POSTs can start early.
+  uploadWithConcurrency(files, worker) {
+    const limit = Math.max(1, this.concurrencyValue || 1)
+    let active = 0
+    const waiters = []
+
+    const acquire = () => new Promise(resolve => {
+      if (active < limit) {
+        active += 1
+        resolve()
+        return
+      }
+
+      waiters.push(resolve)
+    })
+
+    const release = () => {
+      const next = waiters.shift()
+      if (next) {
+        next()
+        return
+      }
+
+      active = Math.max(0, active - 1)
+    }
+
+    return files.map(file => (async () => {
+      await acquire()
+      try {
+        return await worker(file)
+      } finally {
+        release()
+      }
+    })())
   }
 
   // Storage has reached "N of N". Create records the same way as Upload:
@@ -482,7 +522,7 @@ export default class extends Controller {
 // ActiveStorage uploads every file on a direct-upload input one-by-one and
 // submits them as a single create. Create accepts one file, and a storage
 // error there cancels the rest. Two or more files stay on this controller,
-// which starts their PUTs together.
+// which queues their PUTs with a small concurrency limit.
 let directUploadGateInstalled = false
 
 export function installClipUploadDirectUploadGate() {

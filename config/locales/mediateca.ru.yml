@@ -216,7 +216,7 @@ ru:
       upload_heading: Загрузка
       choose_file_button: Выбрать файлы…
       no_file_selected: Файлы не выбраны
-      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу и идёт одновременно.
+      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу, по два файла за раз.
       upload_progress: "Загрузка %{current} из %{total}…"
       upload_too_many: Можно выбрать не больше 20 файлов.
       upload_batch_done: "Загружено файлов: %{count}."
@@ -962,7 +962,7 @@ ru:
         dar: "DAR %{value}"
       upload_title: Загрузка файлов
       upload_submit: Загрузить
-      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу и идёт одновременно. Когда все файлы догрузятся, они сохраняются сами.
+      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу, по два файла за раз. Когда все файлы догрузятся, они сохраняются сами.
       upload_progress: "Загрузка %{current} из %{total}…"
       upload_too_many: Можно выбрать не больше 20 файлов.
       upload_batch_done: "Загружено файлов: %{count}."
@@ -1161,7 +1161,7 @@ ru:
       updated: Тематика обновлена.
       upload: Файл
       upload_submit: Загрузить
-      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу и идёт одновременно.
+      upload_multiple_hint: Можно выбрать до 20 файлов. Загрузка начинается сразу, по два файла за раз.
       upload_progress: "Загрузка %{current} из %{total}…"
       upload_too_many: Можно выбрать не больше 20 файлов.
       upload_batch_done: "Загружено файлов: %{count}."
