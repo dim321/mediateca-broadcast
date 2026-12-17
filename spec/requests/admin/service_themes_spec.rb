@@ -118,7 +118,7 @@ RSpec.describe "Admin service themes", type: :request do
       expect(response.body).to include('value="network"')
     end
 
-    it "offers a multi-file clip upload field that starts direct uploads together" do
+    it "offers a multi-file clip upload field with concurrency-limited direct uploads" do
       theme = ServiceThemes::Create.call(organization: operator_org, name: "Рыбный отдел")
 
       get admin_service_theme_path(theme)
@@ -130,6 +130,7 @@ RSpec.describe "Admin service themes", type: :request do
 
       expect(form["data-controller"]).to eq("clip-upload")
       expect(form["data-clip-upload-max-files-value"]).to eq("20")
+      expect(form["data-clip-upload-concurrency-value"]).to eq("2")
       expect(form["data-action"]).to include("submit->clip-upload#submit")
       expect(file_input["multiple"]).to eq("multiple")
       expect(file_input["data-clip-upload-target"]).to eq("input")
@@ -137,6 +138,8 @@ RSpec.describe "Admin service themes", type: :request do
         I18n.t("admin.service_themes.upload_progress"),
         I18n.t("admin.service_themes.upload_too_many")
       )
+      expect(I18n.t("admin.service_themes.upload_multiple_hint")).to include("по два файла")
+      expect(I18n.t("admin.service_themes.upload_multiple_hint", locale: :en)).to include("two at a time")
     end
 
     it "auto-starts neutral folder uploads without a separate upload button" do
