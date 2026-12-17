@@ -27,7 +27,7 @@ RSpec.describe "Admin solid queue status", type: :request do
     before { sign_in_as(operator) }
 
     it "renders Flowbite status counts from Solid Queue tables" do
-      job = SolidQueue::Job.create!(
+      SolidQueue::Job.create!(
         queue_name: "default",
         class_name: "MediaTranscodeJob",
         arguments: {},
@@ -35,7 +35,6 @@ RSpec.describe "Admin solid queue status", type: :request do
         active_job_id: SecureRandom.uuid,
         scheduled_at: Time.current
       )
-      SolidQueue::ReadyExecution.create!(job: job, queue_name: "default", priority: 0)
 
       get admin_solid_queue_path
 
