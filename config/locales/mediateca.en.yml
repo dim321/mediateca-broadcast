@@ -1044,6 +1044,8 @@ en:
       edit_portrait: Edit broadcast portrait
       missing_portrait: This station has no broadcast portrait. Create a default template and recreate the station, or add a portrait.
       playlist_date: Playlist date
+      playlist_near_now_empty: No items in the ±30 minute window around now.
+      show_full_playlist: Show full playlist
       regen_confirm: Regenerate playlists for this station over the cache horizon?
       regen_enqueued: Playlist regeneration queued.
       regenerate_playlists: Regenerate playlists
