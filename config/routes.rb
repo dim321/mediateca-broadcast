@@ -29,6 +29,7 @@ Rails.application.routes.draw do
       end
       resources :organizations
       resources :play_logs
+      resource :solid_queue, only: %i[show], controller: "solid_queue"
       resources :profiles, only: %i[show]
       resources :rotations
       resources :rotation_items

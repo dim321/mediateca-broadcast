@@ -938,9 +938,52 @@ en:
       media_assets: Media assets
       media_plans: Media plans
       organizations: Organizations
+      play_logs: Play logs
       rotation_items: Rotation items
       rotations: Rotations
+      screen_tags: Screen tags
       screens: Screens
+      service_themes: Service themes
+      solid_queue: Solid Queue
+      stations: Stations
+      tags: Tags
+      users: Users
+    solid_queue:
+      subtitle: Live state from the Solid Queue database (not from web processes).
+      refresh: Refresh
+      unavailable: Solid Queue tables are not available on the current connection. On mediamodus jobs run in the bin/jobs container; web reads the same queue database.
+      counts:
+        pending: Pending
+        claimed: Claimed
+        failed: Failed
+        scheduled: Scheduled
+        blocked: Blocked
+        processes: Processes
+      sections:
+        processes: Worker processes
+        failed: Failed
+        pending: Pending (ready)
+        claimed: Claimed
+        scheduled: Scheduled
+      empty:
+        processes: No Solid Queue processes are registered.
+        failed: No failed jobs.
+        pending: The ready queue is empty.
+        claimed: No claimed jobs.
+        scheduled: No scheduled jobs.
+      columns:
+        name: Name
+        kind: Kind
+        hostname: Host
+        pid: PID
+        last_heartbeat: Last heartbeat
+        job: Class
+        queue: Queue
+        error: Error
+        created_at: Created
+        priority: Priority
+        process: Process
+        scheduled_at: Scheduled at
     media_assets:
       filters:
         any: Any
@@ -977,15 +1020,6 @@ en:
       index:
         brand: Brand
         business_sphere: Business sphere
-      play_logs: Play logs
-      rotation_items: Rotation items
-      rotations: Rotations
-      screen_tags: Screen tags
-      screens: Screens
-      service_themes: Service themes
-      stations: Stations
-      tags: Tags
-      users: Users
     broadcast_portraits:
       add_block: Add block
       blocks: Blocks
