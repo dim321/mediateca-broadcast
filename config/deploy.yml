@@ -8,6 +8,8 @@ image: mediateca_broadcast
 servers:
   web:
     - 5.189.195.97
+  # job role for Solid Queue: enabled on destination mediamodus
+  # (config/deploy.mediamodus.yml). Default destination keeps in-Puma queue.
   # job:
   #   hosts:
   #     - 192.168.0.1
