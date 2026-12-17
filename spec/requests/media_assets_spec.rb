@@ -165,7 +165,6 @@ RSpec.describe "MediaAssets", type: :request do
       expect(form["data-controller"]).to eq("clip-upload")
       expect(form["data-clip-upload-surface-value"]).to eq("cabinet")
       expect(form["data-clip-upload-max-files-value"]).to eq("20")
-      expect(form["data-clip-upload-concurrency-value"]).to eq("2")
       expect(form["data-clip-upload-file-param-value"]).to eq("media_asset[file]")
       expect(form["data-action"]).to include("submit->clip-upload#submit")
       expect(form["data-clip-upload-commit-when-stored-value"]).to be_nil
@@ -174,6 +173,14 @@ RSpec.describe "MediaAssets", type: :request do
         I18n.t("media_assets.index.upload_too_many"),
         I18n.t("media_assets.index.upload_multiple_hint")
       )
+    end
+
+    it "limits multi-file DirectUpload concurrency to two" do
+      get media_assets_path
+
+      form = Nokogiri::HTML(response.body).at_css("#media_asset_upload_form")
+
+      expect(form["data-clip-upload-concurrency-value"]).to eq("2")
       expect(I18n.t("media_assets.index.upload_multiple_hint")).to include("по два файла")
       expect(I18n.t("media_assets.index.upload_multiple_hint", locale: :en)).to include("two at a time")
     end
