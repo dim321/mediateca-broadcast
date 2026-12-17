@@ -18,9 +18,27 @@
 # --hosts 95.170.176.130
 # bin/deploy deploy -d mediamodus --hosts 95.170.176.130
 
+# Хост 8 CPU / 15Gi. Web и Solid Queue — разные контейнеры на одном IP, чтобы
+# MediaTranscodeJob (ffmpeg) не делил процесс/GVL с Puma. Лимиты cgroup ниже
+# оставляют запас под postgres, vpn-*, s3-proxy, kamal-proxy и OS (~1.5 CPU / ~6Gi).
+# Destination deep-merge с deploy.yml: SOLID_QUEUE_IN_PUMA надо явно false,
+# иначе останется true с базового destination (см. allowlist в config/puma.rb).
 servers:
   web:
-    - 95.170.176.130
+    hosts:
+      - 95.170.176.130
+    options:
+      cpus: "2.5"
+      memory: 3g
+  job:
+    hosts:
+      - 95.170.176.130
+    cmd: bin/jobs
+    # ffmpeg на длинном ролике; иначе Kamal drain убьёт encode на deploy.
+    stop_timeout: 180
+    options:
+      cpus: "4"
+      memory: 6g
 
 # mediamodus.ru — Rails. s3.mediamodus.ru сюда не добавлять: его принимает
 # accessory s3-proxy и уводит на RustFS, минуя приложение.
@@ -42,17 +60,21 @@ env:
     - AWS_ACCESS_KEY_ID
     - AWS_SECRET_ACCESS_KEY
   clear:
-    # Run the Solid Queue Supervisor inside the web server's Puma process to do jobs.
-    # When you start using multiple servers, you should split out job processing to a dedicated machine.
-    SOLID_QUEUE_IN_PUMA: true
+    # Solid Queue только в role job (cmd: bin/jobs). Явный false перекрывает
+    # SOLID_QUEUE_IN_PUMA: true из config/deploy.yml при deep_merge destination.
+    SOLID_QUEUE_IN_PUMA: false
     APP_HOST: mediamodus.ru
     APP_PROTOCOL: https
 
-    # Set number of processes dedicated to Solid Queue (default: 1)
-    # JOB_CONCURRENCY: 3
+    # Puma: 2 workers × 5 threads на выделенных 2.5 CPU / 3Gi.
+    WEB_CONCURRENCY: 2
+    RAILS_MAX_THREADS: 5
 
-    # Set number of cores available to the application on each server (default: 1).
-    # WEB_CONCURRENCY: 2
+    # Solid Queue в job-контейнере: 1 process × 2 threads на 4 CPU / 6Gi.
+    # Один ffmpeg уже упирается в cgroup; второй thread — лёгкие джобы
+    # (playlist regen, metadata) без второго параллельного encode-процесса.
+    JOB_CONCURRENCY: 1
+    SOLID_QUEUE_THREADS: 2
 
     # PostgreSQL accessory (same Docker network): hostname is <service>-<accessory name>
     DB_HOST: mediateca_broadcast-db
