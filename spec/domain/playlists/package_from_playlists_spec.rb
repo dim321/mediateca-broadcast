@@ -18,6 +18,22 @@ RSpec.describe Playlists::PackageFromPlaylists do
     [ station, screen ]
   end
 
+  def add_playlist_item(playlist, screen, position:, offset_seconds:, asset:, source_kind: "filler", media_plan: nil)
+    create(
+      :playlist_item,
+      playlist: playlist,
+      media_asset: asset,
+      position: position,
+      offset_seconds: offset_seconds,
+      duration_seconds: 10,
+      source_kind: source_kind,
+      media_plan: media_plan
+    ).tap do |item|
+      item.screens = [ screen ]
+      item.save!
+    end
+  end
+
   def create_day_playlist(station, screen, for_date:, offset_seconds:, asset:, source_kind: "filler", media_plan: nil)
     anchor = Time.utc(for_date.year, for_date.month, for_date.day, 2, 0, 0)
     playlist = create(
@@ -27,19 +43,15 @@ RSpec.describe Playlists::PackageFromPlaylists do
       broadcast_day_starts_at: anchor,
       generated_at: Time.current
     )
-    create(
-      :playlist_item,
-      playlist: playlist,
-      media_asset: asset,
+    add_playlist_item(
+      playlist,
+      screen,
       position: 1,
       offset_seconds: offset_seconds,
-      duration_seconds: 10,
+      asset: asset,
       source_kind: source_kind,
       media_plan: media_plan
-    ).tap do |item|
-      item.screens = [ screen ]
-      item.save!
-    end
+    )
     playlist
   end
 
@@ -149,5 +161,129 @@ RSpec.describe Playlists::PackageFromPlaylists do
 
     expect(evening[:etag]).to eq(morning[:etag])
     expect(evening[:entries].first.dig(:media, :url)).to eq(morning[:entries].first.dig(:media, :url))
+  end
+
+  it "memoizes media_url per attachment across repeated entries in a single call" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    add_playlist_item(today, screen, position: 2, offset_seconds: 10, asset: asset)
+    add_playlist_item(today, screen, position: 3, offset_seconds: 20, asset: asset)
+    tomorrow = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+    add_playlist_item(tomorrow, screen, position: 2, offset_seconds: 10, asset: asset)
+    stub_blob_service(build_station_s3_service)
+    allow(Agent::BroadcastMediaUrl).to receive(:call).and_call_original
+
+    package = described_class.call(station: station)
+
+    expect(Agent::BroadcastMediaUrl).to have_received(:call).once
+    expect(package[:entries].size).to eq(5)
+    expect(package[:entries].map { |entry| entry.dig(:media, :url) }.uniq.size).to eq(1)
+  end
+
+  it "does not collide memoized URLs across distinct attachments or blobs" do
+    station, screen = station_with_screen
+    first_asset = create(:media_asset, :ready, :with_png_file)
+    second_asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: first_asset)
+    add_playlist_item(today, screen, position: 2, offset_seconds: 10, asset: second_asset)
+    tomorrow = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: first_asset)
+    add_playlist_item(tomorrow, screen, position: 2, offset_seconds: 10, asset: second_asset)
+    stub_blob_service(build_station_s3_service)
+    allow(Agent::BroadcastMediaUrl).to receive(:call).and_call_original
+
+    package = described_class.call(station: station)
+    urls_by_asset = package[:entries]
+      .group_by { |entry| entry.dig(:media, :id) }
+      .transform_values { |rows| rows.map { |row| row.dig(:media, :url) }.uniq }
+
+    expect(Agent::BroadcastMediaUrl).to have_received(:call).twice
+    expect(urls_by_asset[first_asset.id].size).to eq(1)
+    expect(urls_by_asset[second_asset.id].size).to eq(1)
+    expect(urls_by_asset[first_asset.id]).not_to eq(urls_by_asset[second_asset.id])
+  end
+
+  it "does not collide memoized URLs across distinct variants of the same blob" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    add_playlist_item(today, screen, position: 2, offset_seconds: 10, asset: asset)
+    add_playlist_item(today, screen, position: 3, offset_seconds: 20, asset: asset)
+    create(:playlist, station: station, for_date: Date.new(2026, 9, 3), generated_at: Time.current)
+
+    small_variant = asset.file.variant(resize_to_limit: [ 100, 100 ])
+    large_variant = asset.file.variant(resize_to_limit: [ 200, 200 ])
+    allow_any_instance_of(MediaAsset).to receive(:broadcast_delivery_attachment)
+      .and_return(small_variant, large_variant, small_variant)
+    allow(Agent::BroadcastMediaUrl).to receive(:call) { |attachment, **| "https://example.test/#{attachment.variation.key}" }
+
+    package = described_class.call(station: station)
+    urls = package[:entries].map { |entry| entry.dig(:media, :url) }
+
+    expect(Agent::BroadcastMediaUrl).to have_received(:call).twice
+    expect(urls[0]).to eq(urls[2])
+    expect(urls[0]).not_to eq(urls[1])
+  end
+
+  it "computes fresh media URLs across separate calls when the signing bucket rotates" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 4), offset_seconds: 0, asset: asset)
+    stub_blob_service(build_station_s3_service)
+
+    travel_to(Time.utc(2026, 9, 2, 23, 0, 0))
+    before_roll = described_class.call(station: station)
+    travel_to(Time.utc(2026, 9, 3, 1, 0, 0))
+    after_roll = described_class.call(station: station)
+
+    before_url = before_roll[:entries].find { |entry| entry[:for_date] == "2026-09-03" }.dig(:media, :url)
+    after_url = after_roll[:entries].find { |entry| entry[:for_date] == "2026-09-03" }.dig(:media, :url)
+
+    expect(after_url).not_to eq(before_url)
+  end
+
+  it "builds a serialized package with the exact same etag and JSON body as call" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+    stub_blob_service(build_station_s3_service)
+
+    hash_package = described_class.call(station: station, now: Time.current)
+    serialized = described_class.call_serialized(station: station, now: Time.current)
+
+    expect(serialized.etag).to eq(hash_package[:etag])
+    expect(serialized.body).to eq(JSON.generate(hash_package))
+    expect(JSON.parse(serialized.body)).to eq(hash_package.deep_stringify_keys)
+  end
+
+  it "serializes the entries array to JSON only once when building the serialized body" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+    allow(JSON).to receive(:generate).and_call_original
+
+    serialized = described_class.call_serialized(station: station)
+    serialized.body
+
+    expect(JSON).to have_received(:generate).with(an_instance_of(Array)).once
+    expect(JSON).to have_received(:generate).with(an_instance_of(Hash)).once
+  end
+
+  it "skips envelope JSON serialization until body is requested" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+    allow(JSON).to receive(:generate).and_call_original
+
+    serialized = described_class.call_serialized(station: station)
+
+    expect(serialized.etag).to be_present
+    expect(JSON).to have_received(:generate).with(an_instance_of(Array)).once
+    expect(JSON).not_to have_received(:generate).with(an_instance_of(Hash))
   end
 end
