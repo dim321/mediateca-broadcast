@@ -26,7 +26,9 @@ production:
     queue: default
     schedule: at 4am every day
   backup_db:
-    class: OpsBackups::BackupDbJob
+    # Host job (app/jobs/database_backup_job.rb), not OpsBackups::BackupDbJob —
+    # engine job classes are easy to miss with Solid Queue safe_constantize.
+    class: DatabaseBackupJob
     queue: operations
     args:
       - tag: db_pg_backup
