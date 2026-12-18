@@ -34,7 +34,7 @@ rustfs:
   upload:
     server_side_encryption: AES256
 
-# Logical dumps from OpsBackups::BackupDbJob. Same rustfs cluster as media, separate bucket.
+# Logical dumps from DatabaseBackupJob (OpsBackups::Backup). Same rustfs cluster as media, separate bucket.
 backups:
   service: S3
   access_key_id: <%= ENV["AWS_ACCESS_KEY_ID"] %>
