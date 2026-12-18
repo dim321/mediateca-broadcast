@@ -169,6 +169,59 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       expect(response).to have_http_status(:ok)
       expect(deep_keys(response.parsed_body)).not_to include("adb_serial", "mac", "stream_port")
     end
+
+    it "returns Thruster-compressible JSON headers and avoids duplicate JSON serialization" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+      allow(Agent::BroadcastMediaUrl).to receive(:call).and_call_original
+      allow(ActiveSupport::JSON).to receive(:encode).and_call_original
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("application/json")
+      expect(response.headers["Cache-Control"]).to eq("private, must-revalidate")
+      expect(response.headers["Content-Encoding"]).to be_nil
+      expect(Agent::BroadcastMediaUrl).to have_received(:call).once
+      expect(ActiveSupport::JSON).not_to have_received(:encode)
+      expect(response.body).to eq(JSON.generate(Playlists::PackageFromPlaylists.call(station: station)))
+    end
+
+    it "memoizes media URLs and skips body serialization on 304 Not Modified" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+      etag = response.headers["ETag"]
+
+      serialized = nil
+      allow(Playlists::PackageFromPlaylists).to receive(:call_serialized).and_wrap_original do |method, **kwargs|
+        serialized = method.call(**kwargs)
+        allow(serialized).to receive(:body).and_call_original
+        serialized
+      end
+      allow(Agent::BroadcastMediaUrl).to receive(:call).and_call_original
+
+      get "/api/agent/v2/package",
+        headers: agent_authorization_headers(token).merge("If-None-Match" => etag),
+        as: :json
+
+      expect(response).to have_http_status(:not_modified)
+      expect(response.body).to be_empty
+      expect(response.headers["Cache-Control"]).to eq("private, must-revalidate")
+      expect(Agent::BroadcastMediaUrl).to have_received(:call).once
+      expect(serialized).not_to have_received(:body)
+    end
   end
 
   def deep_keys(value)
