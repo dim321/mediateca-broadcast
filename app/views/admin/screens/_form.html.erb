@@ -81,14 +81,6 @@
           { id: "screen_template_id", class: admin_select_class } %>
   </div>
 
-  <div class="mb-5">
-    <%= f.label :service_theme_id, ServiceTheme.model_name.human, class: admin_label_class %>
-    <%= f.collection_select :service_theme_id,
-          ServiceTheme.order(:name), :id, :name,
-          { include_blank: t("admin.screens.service_theme_blank") },
-          { id: "screen_service_theme_id", class: admin_select_class } %>
-  </div>
-
   <div class="mb-5 grid gap-3 sm:grid-cols-2">
     <% ServiceTheme::ROTATION_ROLES.each do |role, kind| %>
       <div>
