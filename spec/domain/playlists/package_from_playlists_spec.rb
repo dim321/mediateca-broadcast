@@ -256,7 +256,7 @@ RSpec.describe Playlists::PackageFromPlaylists do
 
     expect(serialized.etag).to eq(hash_package[:etag])
     expect(serialized.body).to eq(JSON.generate(hash_package))
-    expect(JSON.parse(serialized.body, symbolize_names: true)).to eq(hash_package)
+    expect(JSON.parse(serialized.body)).to eq(hash_package.deep_stringify_keys)
   end
 
   it "serializes the entries array to JSON only once when building the serialized body" do

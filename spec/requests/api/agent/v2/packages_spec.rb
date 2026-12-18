@@ -170,7 +170,24 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       expect(deep_keys(response.parsed_body)).not_to include("adb_serial", "mac", "stream_port")
     end
 
-    it "returns Thruster-compressible JSON headers and avoids duplicate JSON serialization" do
+    it "returns Thruster-compressible JSON headers for the package response" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("application/json")
+      expect(response.headers["Cache-Control"]).to eq("private, must-revalidate")
+      expect(response.headers["Content-Encoding"]).to be_nil
+    end
+
+    it "memoizes media URLs and avoids duplicate JSON serialization on 200 OK" do
       location = create(:location, time_zone: "UTC")
       station = create(:station, location: location, offline_cache_hours: 24)
       screen = create(:screen, station: station)
@@ -179,16 +196,14 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
       create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
       allow(Agent::BroadcastMediaUrl).to receive(:call).and_call_original
+      allow(JSON).to receive(:generate).and_call_original
       allow(ActiveSupport::JSON).to receive(:encode).and_call_original
 
       get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
 
-      expect(response).to have_http_status(:ok)
-      expect(response.media_type).to eq("application/json")
-      expect(response.headers["Cache-Control"]).to eq("private, must-revalidate")
-      expect(response.headers["Content-Encoding"]).to be_nil
       expect(Agent::BroadcastMediaUrl).to have_received(:call).once
-      expect(ActiveSupport::JSON).not_to have_received(:encode)
+      expect(JSON).to have_received(:generate).with(an_instance_of(Array)).once
+      expect(ActiveSupport::JSON).not_to have_received(:encode).with(hash_including(:entries), any_args)
       expect(response.body).to eq(JSON.generate(Playlists::PackageFromPlaylists.call(station: station)))
     end
 
