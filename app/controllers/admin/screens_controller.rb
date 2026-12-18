@@ -163,6 +163,8 @@ module Admin
       return unless params[:screen].is_a?(ActionController::Parameters)
       return unless pick_strategy_params_present?
 
+      # Capture before reload — virtual pick-strategy attrs are not DB columns.
+      strategies = @screen.service_pick_strategies
       portrait = @screen.reload.broadcast_portrait
       return if portrait.blank?
 
@@ -172,7 +174,7 @@ module Admin
       Portraits::ApplyServiceTheme.call(
         portrait: portrait,
         theme: theme,
-        pick_strategies: @screen.service_pick_strategies
+        pick_strategies: strategies
       )
     end
 
