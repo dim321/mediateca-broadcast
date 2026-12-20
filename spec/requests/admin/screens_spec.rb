@@ -58,6 +58,23 @@ RSpec.describe "Admin screens", type: :request do
       expect(response.body).to include(%(selected="selected" value="#{station.id}"))
       expect(response.body).to include(%(selected="selected" value="#{operator_org.id}"))
     end
+
+    it "omits theme and pick-strategy fields (they live on the portrait)" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+
+      get edit_admin_screen_path(screen)
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include("screen_template_id")
+      expect(response.body).not_to include("screen_service_theme_id")
+      expect(response.body).not_to include(
+        "screen_header_start_pick_strategy",
+        "screen_header_end_pick_strategy",
+        "screen_welcome_pick_strategy",
+        "screen_close_pick_strategy",
+        "screen_neutral_pick_strategy"
+      )
+    end
   end
 
   describe "audio stations" do
@@ -360,8 +377,7 @@ RSpec.describe "Admin screens", type: :request do
       expect(screen.broadcast_portrait.blocks.map(&:kind)).to eq(%w[filler])
     end
 
-    it "applies a service theme and pick strategies to the screen portrait (AE3)" do
-      create(:broadcast_portrait, :default, name: "Grid")
+    it "ignores a posted service_theme_id on the screen form" do
       theme = create(:service_theme, organization: operator_org, name: "Салон")
       screen = create(:screen, station: station, name: "Витрина 1")
       create(:broadcast_portrait, :for_screen, screen: screen, name: "Old grid")
@@ -372,20 +388,40 @@ RSpec.describe "Admin screens", type: :request do
           station_id: station.id,
           name: screen.name,
           orientation: "landscape",
-          service_theme_id: theme.id,
+          service_theme_id: theme.id
+        }
+      }
+
+      portrait = screen.reload.broadcast_portrait
+      expect(response).to redirect_to(admin_screen_path(screen))
+      expect(portrait.service_theme).to be_nil
+      expect(portrait.blocks.where(kind: "service_welcome")).to be_empty
+    end
+
+    it "ignores posted pick strategies on the screen form" do
+      theme = create(:service_theme, organization: operator_org, name: "Салон")
+      screen = create(:screen, station: station, name: "Витрина 1")
+      portrait = create(:broadcast_portrait, :for_screen, screen: screen, service_theme: theme)
+      Portraits::ApplyServiceTheme.call(portrait: portrait, theme: theme)
+
+      patch admin_screen_path(screen), params: {
+        screen: {
+          location_id: location.id,
+          station_id: station.id,
+          name: screen.name,
+          orientation: "landscape",
           header_start_pick_strategy: "random",
           welcome_pick_strategy: "ordered",
           neutral_pick_strategy: "random"
         }
       }
 
-      portrait = screen.reload.broadcast_portrait
+      portrait.reload
       expect(response).to redirect_to(admin_screen_path(screen))
       expect(portrait.service_theme).to eq(theme)
-      expect(portrait.blocks.find_by!(kind: "service_header_start").pick_strategy).to eq("random")
-      expect(portrait.blocks.find_by!(kind: "service_welcome").pick_strategy).to eq("ordered")
-      expect(portrait.blocks.find_by!(kind: "filler").pick_strategy).to eq("random")
-      expect(portrait.blocks.find_by!(kind: "service_welcome").rotation).to eq(theme.welcome_rotation)
+      expect(portrait.blocks.find_by!(kind: "service_header_start").pick_strategy).to eq("sequential")
+      expect(portrait.blocks.find_by!(kind: "service_welcome").pick_strategy).to eq("sequential")
+      expect(portrait.blocks.find_by!(kind: "filler").pick_strategy).to eq("sequential")
     end
 
     it "enqueues regen when custom hours are saved (AE12)" do
@@ -421,8 +457,12 @@ RSpec.describe "Admin screens", type: :request do
         "screen_template_id",
         "Grid",
         "Night",
-        %(selected="selected" value="#{default.id}"),
-        "screen_service_theme_id"
+        %(selected="selected" value="#{default.id}")
+      )
+      expect(response.body).not_to include("screen_service_theme_id")
+      expect(response.body).not_to include(
+        "screen_header_start_pick_strategy",
+        "screen_neutral_pick_strategy"
       )
     end
   end

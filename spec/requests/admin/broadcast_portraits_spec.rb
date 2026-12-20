@@ -81,6 +81,7 @@ RSpec.describe "Admin broadcast portraits", type: :request do
       expect(response.body).to include(ordinary.name)
       expect(response.body).to include("Салон красоты")
       expect(response.body).to include("broadcast_portrait[blocks][][service_theme_id]")
+      expect(response.body).to include("broadcast_portrait[blocks][][pick_strategy]")
       expect(response.body).to include("Нейтральный контент")
       expect(response.body).not_to include(hidden.name)
     end
