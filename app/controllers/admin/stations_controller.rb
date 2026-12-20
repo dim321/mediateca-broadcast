@@ -14,10 +14,11 @@ module Admin
       @station = Station.includes(:location, screens: :broadcast_portrait).find(params[:id])
       @screens = @station.screens.sort_by { |screen| [ screen.name.downcase, screen.id ] }
       @playlist_date = playlist_date_for(@station)
+      @playlist_screen = playlist_screen_for(@station)
       @show_full_playlist = ActiveModel::Type::Boolean.new.cast(params[:full_playlist])
       @playlist = @station.playlists.current.find_by(for_date: @playlist_date)
       @playlist_items = playlist_items_for_display(@playlist)
-      @playlist_has_items = @playlist&.items&.exists? || false
+      @playlist_has_items = playlist_has_items?(@playlist)
       @telemetry = @station.telemetry_snapshot
       @screen_telemetry = @station.screen_telemetry_snapshots.includes(:screen).order(:screen_id)
       @agent_package = Playlists::PackageFromPlaylists.call(station: @station)
@@ -130,10 +131,27 @@ module Admin
       Time.current.in_time_zone(station.location.time_zone).to_date
     end
 
+    def playlist_screen_for(station)
+      station.screens.find_by(id: params[:screen_id])
+    end
+
+    def playlist_items_scope(playlist)
+      scope = playlist.items.includes(:media_asset, :screens).order(:position)
+      return scope unless @playlist_screen
+
+      scope.joins(:playlist_item_screens).where(playlist_item_screens: { screen_id: @playlist_screen.id })
+    end
+
+    def playlist_has_items?(playlist)
+      return false unless playlist
+
+      playlist_items_scope(playlist).exists?
+    end
+
     def playlist_items_for_display(playlist)
       return [] unless playlist
 
-      scope = playlist.items.includes(:media_asset, :screens).order(:position)
+      scope = playlist_items_scope(playlist)
       return scope.to_a if @show_full_playlist
 
       near_now_playlist_items(scope, playlist).to_a

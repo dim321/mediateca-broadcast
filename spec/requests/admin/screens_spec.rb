@@ -46,6 +46,26 @@ RSpec.describe "Admin screens", type: :request do
     end
   end
 
+  describe "GET /admin/screens/:id" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    it "opens the station playlist for the selected date in a new tab" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+
+      travel_to(Time.utc(2026, 12, 20, 10, 0, 0)) do
+        get admin_screen_path(screen)
+      end
+
+      form = Nokogiri::HTML(response.body).at_css("form[data-testid='screen-playlist-form']")
+      expect(response).to have_http_status(:success)
+      expect(form["action"]).to eq(admin_station_path(station))
+      expect(form["target"]).to eq("_blank")
+      expect(form.at_css("input[name='date']")["value"]).to eq("2026-12-20")
+      expect(form.at_css("input[name='screen_id']")["value"]).to eq(screen.id.to_s)
+      expect(form.at_css("input[type='submit']")["value"]).to eq(I18n.t("admin.screens.show_playlist"))
+    end
+  end
+
   describe "GET /admin/screens/:id/edit" do
     it "preselects the screen location and does not auto-fill the name" do
       screen = create(:screen, station: station, name: "Витрина 1")

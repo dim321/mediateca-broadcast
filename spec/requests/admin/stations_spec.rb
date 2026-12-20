@@ -425,6 +425,37 @@ RSpec.describe "Admin stations", type: :request do
     expect(document.at_css(%(a[href="#{admin_station_path(station, date: "2026-09-02", full_playlist: 1)}"]))).to be_present
   end
 
+  it "filters the station playlist to the requested screen" do
+    bangkok = create(:location, time_zone: "Asia/Bangkok")
+    station = create(:station, location: bangkok)
+    screen = create(:screen, station: station, name: "Витрина 1")
+    other_screen = create(:screen, station: station, name: "Витрина 2")
+    zone = Time.find_zone!("Asia/Bangkok")
+    now = zone.local(2026, 9, 2, 12, 0, 0)
+    playlist = create(
+      :playlist,
+      station: station,
+      for_date: Date.new(2026, 9, 2),
+      status: "current",
+      broadcast_day_starts_at: zone.local(2026, 9, 2, 0, 0, 0)
+    )
+    own_item = create(:playlist_item, playlist: playlist, offset_seconds: 12.hours.to_i, duration_seconds: 10, position: 1)
+    other_item = create(:playlist_item, playlist: playlist, offset_seconds: 12.hours.to_i, duration_seconds: 10, position: 2)
+    own_item.playlist_item_screens.delete_all
+    other_item.playlist_item_screens.delete_all
+    create(:playlist_item_screen, playlist_item: own_item, screen: screen)
+    create(:playlist_item_screen, playlist_item: other_item, screen: other_screen)
+
+    travel_to(now) do
+      get admin_station_path(station), params: { date: "2026-09-02", screen_id: screen.id, full_playlist: 1 }
+    end
+
+    rows = Nokogiri::HTML(response.body).css("[data-testid='station-playlist-items'] tr[data-playlist-item-id]")
+    expect(rows.map { |row| row["data-playlist-item-id"] }).to eq([ own_item.id.to_s ])
+    expect(response.body).to include(I18n.t("admin.stations.playlist_for_screen", name: screen.name))
+    expect(response.body).not_to include(%(data-playlist-item-id="#{other_item.id}"))
+  end
+
   it "shows the full station playlist when full_playlist=1" do
     bangkok = create(:location, time_zone: "Asia/Bangkok")
     station = create(:station, location: bangkok)

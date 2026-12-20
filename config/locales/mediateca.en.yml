@@ -1050,6 +1050,7 @@ en:
       destroy_network_registered: Cannot delete a screen while it is registered on the network.
       destroy_active_order: Cannot delete a screen while an active advertising order targets it.
       destroy_restricted: Cannot delete this screen while related records still exist.
+      show_playlist: Show playlist
       screenshot:
         title: Latest screenshot
         empty: No screenshot yet.
@@ -1079,6 +1080,7 @@ en:
       edit_portrait: Edit broadcast portrait
       missing_portrait: This station has no broadcast portrait. Create a default template and recreate the station, or add a portrait.
       playlist_date: Playlist date
+      playlist_for_screen: "Playlist for screen: %{name}"
       playlist_near_now_empty: No items in the ±30 minute window around now.
       show_full_playlist: Show full playlist
       regen_confirm: Regenerate playlists for this station over the cache horizon?

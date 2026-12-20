@@ -32,7 +32,16 @@
       <label for="playlist_date" class="<%= admin_label_class %>"><%= t("admin.stations.playlist_date") %></label>
       <%= date_field_tag :date, @playlist_date.iso8601, id: "playlist_date", class: admin_input_class %>
     </div>
+    <% if @playlist_screen %>
+      <%= hidden_field_tag :screen_id, @playlist_screen.id %>
+    <% end %>
+    <% if @show_full_playlist %>
+      <%= hidden_field_tag :full_playlist, 1 %>
+    <% end %>
     <%= submit_tag t("admin.crud.search_submit"), class: admin_primary_button_class, name: nil %>
+  <% end %>
+  <% if @playlist_screen %>
+    <p class="mb-4 text-sm text-gray-500"><%= t("admin.stations.playlist_for_screen", name: @playlist_screen.name) %></p>
   <% end %>
 
   <% if @playlist %>
@@ -92,8 +101,10 @@
 
   <% if !@show_full_playlist && @playlist_has_items %>
     <div class="mt-4">
+      <% full_playlist_params = { date: @playlist_date.iso8601, full_playlist: 1 } %>
+      <% full_playlist_params[:screen_id] = @playlist_screen.id if @playlist_screen %>
       <%= link_to t("admin.stations.show_full_playlist"),
-            admin_station_path(@station, date: @playlist_date.iso8601, full_playlist: 1),
+            admin_station_path(@station, full_playlist_params),
             class: admin_secondary_button_class,
             data: { testid: "show-full-playlist" } %>
     </div>
