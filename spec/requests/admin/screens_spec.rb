@@ -59,7 +59,7 @@ RSpec.describe "Admin screens", type: :request do
       expect(response.body).to include(%(selected="selected" value="#{operator_org.id}"))
     end
 
-    it "omits the service theme field (theme lives on the portrait)" do
+    it "omits theme and pick-strategy fields (they live on the portrait)" do
       screen = create(:screen, station: station, name: "Витрина 1")
 
       get edit_admin_screen_path(screen)
@@ -67,7 +67,13 @@ RSpec.describe "Admin screens", type: :request do
       expect(response).to have_http_status(:success)
       expect(response.body).to include("screen_template_id")
       expect(response.body).not_to include("screen_service_theme_id")
-      expect(response.body).not_to include(I18n.t("admin.screens.service_theme_blank"))
+      expect(response.body).not_to include(
+        "screen_header_start_pick_strategy",
+        "screen_header_end_pick_strategy",
+        "screen_welcome_pick_strategy",
+        "screen_close_pick_strategy",
+        "screen_neutral_pick_strategy"
+      )
     end
   end
 
@@ -392,7 +398,7 @@ RSpec.describe "Admin screens", type: :request do
       expect(portrait.blocks.where(kind: "service_welcome")).to be_empty
     end
 
-    it "updates pick strategies for the portrait's existing theme" do
+    it "ignores posted pick strategies on the screen form" do
       theme = create(:service_theme, organization: operator_org, name: "Салон")
       screen = create(:screen, station: station, name: "Витрина 1")
       portrait = create(:broadcast_portrait, :for_screen, screen: screen, service_theme: theme)
@@ -413,9 +419,9 @@ RSpec.describe "Admin screens", type: :request do
       portrait.reload
       expect(response).to redirect_to(admin_screen_path(screen))
       expect(portrait.service_theme).to eq(theme)
-      expect(portrait.blocks.find_by!(kind: "service_header_start").pick_strategy).to eq("random")
-      expect(portrait.blocks.find_by!(kind: "service_welcome").pick_strategy).to eq("ordered")
-      expect(portrait.blocks.find_by!(kind: "filler").pick_strategy).to eq("random")
+      expect(portrait.blocks.find_by!(kind: "service_header_start").pick_strategy).to eq("sequential")
+      expect(portrait.blocks.find_by!(kind: "service_welcome").pick_strategy).to eq("sequential")
+      expect(portrait.blocks.find_by!(kind: "filler").pick_strategy).to eq("sequential")
     end
 
     it "enqueues regen when custom hours are saved (AE12)" do
@@ -454,7 +460,10 @@ RSpec.describe "Admin screens", type: :request do
         %(selected="selected" value="#{default.id}")
       )
       expect(response.body).not_to include("screen_service_theme_id")
-      expect(response.body).not_to include(I18n.t("admin.screens.service_theme_blank"))
+      expect(response.body).not_to include(
+        "screen_header_start_pick_strategy",
+        "screen_neutral_pick_strategy"
+      )
     end
   end
 

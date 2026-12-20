@@ -67,12 +67,6 @@ class Screen < ApplicationRecord
 
   attribute :location_id, :integer
   attribute :template_id, :integer
-  attribute :service_theme_id, :integer
-  attribute :header_start_pick_strategy, :string, default: "sequential"
-  attribute :header_end_pick_strategy, :string, default: "sequential"
-  attribute :welcome_pick_strategy, :string, default: "sequential"
-  attribute :close_pick_strategy, :string, default: "sequential"
-  attribute :neutral_pick_strategy, :string, default: "sequential"
 
   validates :name, presence: true, uniqueness: { scope: :station_id }
   validates :mac_address, uniqueness: { scope: :station_id }, allow_nil: true
@@ -80,7 +74,6 @@ class Screen < ApplicationRecord
   validate :must_not_leave_audio_station_without_screen, if: :will_save_change_to_station_id?
   validate :owner_organization_must_be_client
   validate :template_must_be_a_template
-  validate :service_theme_must_exist
   validate :operating_hours_shape
   validate :ip_address_is_ipv4_host
 
@@ -114,22 +107,6 @@ class Screen < ApplicationRecord
     return if template_id.blank?
 
     BroadcastPortrait.templates.find_by(id: template_id)
-  end
-
-  def assigned_service_theme
-    return if service_theme_id.blank?
-
-    ServiceTheme.find_by(id: service_theme_id)
-  end
-
-  def service_pick_strategies
-    {
-      header_start: header_start_pick_strategy,
-      header_end: header_end_pick_strategy,
-      welcome: welcome_pick_strategy,
-      close: close_pick_strategy,
-      neutral: neutral_pick_strategy
-    }
   end
 
   private
@@ -185,13 +162,6 @@ class Screen < ApplicationRecord
     return if BroadcastPortrait.templates.exists?(id: template_id)
 
     errors.add(:template_id, :must_be_template)
-  end
-
-  def service_theme_must_exist
-    return if service_theme_id.blank?
-    return if ServiceTheme.exists?(id: service_theme_id)
-
-    errors.add(:service_theme_id, :must_be_theme)
   end
 
   def ip_address_is_ipv4_host

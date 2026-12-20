@@ -42,7 +42,6 @@ module Admin
       @screen = Screen.new(screen_params)
       if @screen.save
         Portraits::CopyTemplate.call(screen: @screen, template: @screen.assigned_template)
-        apply_pick_strategies!
         redirect_to admin_screen_path(@screen), notice: t("admin.crud.created"), status: :see_other
       else
         render :new, status: :unprocessable_content
@@ -51,7 +50,6 @@ module Admin
 
     def edit
       @screen = Screen.find(params[:id])
-      assign_service_pick_strategies(@screen)
     end
 
     def update
@@ -60,7 +58,6 @@ module Admin
       if audio_station_screen_full?(station, except_screen: @screen)
         @screen.assign_attributes(screen_params)
         @screen.errors.add(:station_id, :audio_station_full)
-        assign_service_pick_strategies(@screen)
         render :edit, status: :unprocessable_content
         return
       end
@@ -71,7 +68,6 @@ module Admin
         elsif hours_changed?
           Playlists::EnqueueRegen.from_screen(@screen)
         end
-        apply_pick_strategies!
         redirect_to admin_screen_path(@screen), notice: t("admin.crud.updated"), status: :see_other
       else
         render :edit, status: :unprocessable_content
@@ -106,11 +102,6 @@ module Admin
         :device_kind,
         :owner_organization_id,
         :template_id,
-        :header_start_pick_strategy,
-        :header_end_pick_strategy,
-        :welcome_pick_strategy,
-        :close_pick_strategy,
-        :neutral_pick_strategy,
         :inherit_operating_hours_from_location,
         tag_ids: [],
         operating_hours: hours
@@ -141,51 +132,6 @@ module Admin
     def hours_changed?
       @screen.saved_change_to_inherit_operating_hours_from_location? ||
         (!@screen.inherit_operating_hours_from_location? && @screen.saved_change_to_operating_hours?)
-    end
-
-    # Prefills pick-strategy virtual attrs from the screen portrait for the edit form.
-    # Theme itself is managed on BroadcastPortrait, not on Screen.
-    def assign_service_pick_strategies(screen)
-      portrait = screen.broadcast_portrait
-      return if portrait.blank?
-
-      ServiceTheme::ROTATION_ROLES.each do |role, kind|
-        strategy = portrait.blocks.detect { |block| block.kind == kind }&.pick_strategy
-        screen.public_send(:"#{role}_pick_strategy=", strategy) if strategy.present?
-      end
-
-      filler = portrait.blocks.detect(&:filler?)
-      screen.neutral_pick_strategy = filler.pick_strategy if filler&.pick_strategy.present?
-    end
-
-    # Re-applies pick strategies to the portrait's existing theme (no theme picker on Screen).
-    def apply_pick_strategies!
-      return unless params[:screen].is_a?(ActionController::Parameters)
-      return unless pick_strategy_params_present?
-
-      # Capture before reload — virtual pick-strategy attrs are not DB columns.
-      strategies = @screen.service_pick_strategies
-      portrait = @screen.reload.broadcast_portrait
-      return if portrait.blank?
-
-      theme = portrait.service_theme
-      return if theme.nil?
-
-      Portraits::ApplyServiceTheme.call(
-        portrait: portrait,
-        theme: theme,
-        pick_strategies: strategies
-      )
-    end
-
-    def pick_strategy_params_present?
-      %i[
-        header_start_pick_strategy
-        header_end_pick_strategy
-        welcome_pick_strategy
-        close_pick_strategy
-        neutral_pick_strategy
-      ].any? { |key| params[:screen].key?(key) }
     end
   end
 end
