@@ -1050,6 +1050,12 @@ en:
       destroy_network_registered: Cannot delete a screen while it is registered on the network.
       destroy_active_order: Cannot delete a screen while an active advertising order targets it.
       destroy_restricted: Cannot delete this screen while related records still exist.
+      show_playlist: Show playlist
+      playlist:
+        title: "Playlist for %{name}"
+        media_filter: Media file
+        media_all: Full playlist
+        print: Print
       screenshot:
         title: Latest screenshot
         empty: No screenshot yet.
