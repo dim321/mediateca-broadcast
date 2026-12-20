@@ -119,6 +119,7 @@
       <table class="w-full text-sm text-left text-gray-500">
         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
           <tr>
+            <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:id) %></th>
             <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:name) %></th>
             <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:device_kind) %></th>
             <th scope="col" class="px-4 py-3"><%= Screen.human_attribute_name(:mac_address) %></th>
@@ -130,6 +131,7 @@
         <tbody>
           <% @screens.each do |screen| %>
             <tr class="bg-white border-b">
+              <td class="px-4 py-3 whitespace-nowrap"><%= screen.id %></td>
               <th scope="row" class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">
                 <%= link_to screen.name, admin_screen_path(screen), class: "text-blue-700 hover:underline" %>
               </th>
@@ -212,6 +214,7 @@
       <table class="w-full text-sm text-left text-gray-500">
         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
           <tr>
+            <th class="px-4 py-3"><%= Screen.human_attribute_name(:id) %></th>
             <th class="px-4 py-3"><%= Screen.model_name.human %></th>
             <% if show_device_kind %>
               <th class="px-4 py-3"><%= t("admin.stations.telemetry_device_kind") %></th>
@@ -233,6 +236,7 @@
         <tbody>
           <% @screen_telemetry.each do |row| %>
             <tr class="bg-white border-b">
+              <td class="px-4 py-3 whitespace-nowrap"><%= row.screen_id %></td>
               <td class="px-4 py-3"><%= row.screen.name %></td>
               <% if show_device_kind %>
                 <td class="px-4 py-3"><%= admin_device_kind_label(row.device_kind) %></td>

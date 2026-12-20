@@ -532,6 +532,7 @@ ru:
       rotation:
         name: Название
       screen:
+        id: ID
         inherit_operating_hours_from_location: Наследовать часы работы локации
         ip_address: IP-адрес
         mac_address: MAC-адрес

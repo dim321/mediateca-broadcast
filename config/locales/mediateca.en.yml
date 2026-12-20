@@ -528,6 +528,7 @@ en:
       rotation:
         name: Name
       screen:
+        id: ID
         inherit_operating_hours_from_location: Inherit location operating hours
         ip_address: IP address
         mac_address: MAC address

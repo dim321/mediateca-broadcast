@@ -153,7 +153,7 @@ RSpec.describe "Admin stations", type: :request do
 
   it "shows station screen addresses, registration status, and column headings" do
     station = create(:station, location: location)
-    create(
+    screen = create(
       :screen,
       station:,
       mac_address: "08-00-2B-01-02-03",
@@ -168,14 +168,18 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).to include("08:00:2b:01:02:03")
     expect(response.body).to include("192.0.2.10")
     expect(response.body).to include(I18n.t("admin.crud.yes"))
-    expect(screens_section.css("th[scope='col']").map(&:text)).to contain_exactly(
-      Screen.human_attribute_name(:name),
-      Screen.human_attribute_name(:device_kind),
-      Screen.human_attribute_name(:mac_address),
-      Screen.human_attribute_name(:ip_address),
-      Screen.human_attribute_name(:network_registered),
-      Screen.human_attribute_name(:updated_at)
+    expect(screens_section.css("th[scope='col']").map(&:text)).to eq(
+      [
+        Screen.human_attribute_name(:id),
+        Screen.human_attribute_name(:name),
+        Screen.human_attribute_name(:device_kind),
+        Screen.human_attribute_name(:mac_address),
+        Screen.human_attribute_name(:ip_address),
+        Screen.human_attribute_name(:network_registered),
+        Screen.human_attribute_name(:updated_at)
+      ]
     )
+    expect(screens_section.at_css("tbody tr td")&.text).to eq(screen.id.to_s)
   end
 
   it "orders station screens case-insensitively by name and then id" do
@@ -279,6 +283,18 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).to include("http://192.168.33.1:8091/")
     expect(response.body).to include("8091")
     expect(response.body).not_to include(I18n.t("admin.stations.telemetry_wakefulness"))
+  end
+
+  it "shows screen id as the first telemetry table column" do
+    station = create(:station, location: location)
+    screen = create(:screen, station:)
+    create_telemetry_snapshot!(station:, screen:, reported_at: Time.current)
+
+    get admin_station_path(station)
+
+    section = Nokogiri::HTML(response.body).at_css("[data-testid='station-telemetry']")
+    expect(section.css("thead th").first&.text).to eq(Screen.human_attribute_name(:id))
+    expect(section.at_css("tbody tr td")&.text).to eq(screen.id.to_s)
   end
 
   it "shows screen updated_at in the station screens table" do
