@@ -8,7 +8,7 @@
 <div class="mb-4">
   <h1 class="text-2xl font-semibold text-gray-900"><%= @screen.name %></h1>
 </div>
-<%= form_with url: admin_station_path(@screen.station), method: :get,
+<%= form_with url: admin_screen_playlist_path(@screen), method: :get,
       html: { target: "_blank", rel: "noopener noreferrer" },
       data: { turbo: false, testid: "screen-playlist-form" },
       class: "mb-4 flex flex-wrap items-end gap-2" do %>
@@ -16,8 +16,6 @@
     <label for="screen_playlist_date" class="<%= admin_label_class %>"><%= t("admin.stations.playlist_date") %></label>
     <%= date_field_tag :date, Time.zone.today.iso8601, id: "screen_playlist_date", class: admin_input_class %>
   </div>
-  <%= hidden_field_tag :screen_id, @screen.id %>
-  <%= hidden_field_tag :full_playlist, 1 %>
   <%= submit_tag t("admin.screens.show_playlist"), class: admin_primary_button_class, name: nil %>
 <% end %>
 <div class="bg-white border border-gray-200 rounded-lg p-6 max-w-xl">

@@ -1,0 +1,60 @@
+<% content_for :title, t("admin.screens.playlist.title", name: @screen.name) %>
+<div class="mb-4">
+  <h1 class="text-2xl font-semibold text-gray-900"><%= t("admin.screens.playlist.title", name: @screen.name) %></h1>
+  <p class="mt-1 text-sm text-gray-500"><%= @playlist_date.iso8601 %></p>
+</div>
+
+<%= form_with url: admin_screen_playlist_path(@screen), method: :get,
+      data: { testid: "screen-playlist-filters" },
+      class: "mb-4 flex flex-wrap items-end gap-2 print:hidden" do %>
+  <div>
+    <label for="screen_playlist_date" class="<%= admin_label_class %>"><%= t("admin.stations.playlist_date") %></label>
+    <%= date_field_tag :date, @playlist_date.iso8601, id: "screen_playlist_date", class: admin_input_class %>
+  </div>
+  <div>
+    <label for="screen_playlist_media_asset_id" class="<%= admin_label_class %>"><%= t("admin.screens.playlist.media_filter") %></label>
+    <%= select_tag :media_asset_id,
+          options_for_select(
+            @media_assets.map { |asset| [ "#{asset.id} #{admin_attachment_name(asset.file)}", asset.id ] },
+            @selected_media_asset_id
+          ),
+          include_blank: t("admin.screens.playlist.media_all"),
+          id: "screen_playlist_media_asset_id",
+          class: admin_select_class %>
+  </div>
+  <%= submit_tag t("admin.crud.search_submit"), class: admin_primary_button_class, name: nil %>
+  <button type="button" class="<%= admin_secondary_button_class %>" onclick="window.print()"><%= t("admin.screens.playlist.print") %></button>
+<% end %>
+
+<% if @playlist_items.any? %>
+  <div class="relative overflow-x-auto bg-white border border-gray-200 rounded-lg" data-testid="screen-playlist-items">
+    <table class="w-full text-sm text-left text-gray-500">
+      <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+        <tr>
+          <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:position) %></th>
+          <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:starts_at) %></th>
+          <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:duration_seconds) %></th>
+          <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:media_asset) %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% zone = @screen.station.location.time_zone %>
+        <% anchor = @playlist.broadcast_day_starts_at %>
+        <% @playlist_items.each do |item| %>
+          <% starts_at = anchor && (anchor + item.offset_seconds.seconds).in_time_zone(zone) %>
+          <tr class="bg-white border-b" data-playlist-item-id="<%= item.id %>" data-media-asset-id="<%= item.media_asset_id %>">
+            <td class="px-4 py-3"><%= item.position %></td>
+            <td class="px-4 py-3"><%= starts_at&.iso8601 || t("admin.crud.none") %></td>
+            <td class="px-4 py-3"><%= item.duration_seconds %></td>
+            <td class="px-4 py-3">
+              <%= item.media_asset_id %>
+              <%= admin_attachment_name(item.media_asset.file) %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% else %>
+  <p class="text-sm text-gray-500"><%= t("admin.stations.closed_day") %></p>
+<% end %>

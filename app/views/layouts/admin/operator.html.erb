@@ -14,13 +14,15 @@
     <%= javascript_importmap_tags "admin" %>
   </head>
   <body class="bg-gray-50" data-controller="sidebar" data-action="keydown.esc@window->sidebar#close turbo:visit@document->sidebar#close">
-    <%= render "admin/shared/navbar" %>
-    <%= render "admin/shared/sidebar" %>
+    <div class="print:hidden">
+      <%= render "admin/shared/navbar" %>
+      <%= render "admin/shared/sidebar" %>
+    </div>
     <div
       data-sidebar-target="overlay"
       data-action="click->sidebar#close"
-      class="bg-gray-900/50 fixed inset-0 z-30 hidden md:hidden"></div>
-    <main class="p-4 md:ml-64 h-auto pt-20">
+      class="bg-gray-900/50 fixed inset-0 z-30 hidden md:hidden print:hidden"></div>
+    <main class="p-4 md:ml-64 h-auto pt-20 print:m-0 print:ml-0 print:p-0 print:pt-0">
       <%= render "admin/shared/flash" %>
       <%= yield %>
     </main>

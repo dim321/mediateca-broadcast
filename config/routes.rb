@@ -41,6 +41,7 @@ Rails.application.routes.draw do
         end
       end
       resources :screens do
+        resource :playlist, only: :show, controller: "screen_playlists"
         resources :agent_commands, only: :create
       end
       resources :screen_tags
