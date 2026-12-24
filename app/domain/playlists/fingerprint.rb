@@ -5,7 +5,8 @@ module Playlists
     # Bump when emission order changes so stored playlists rebuild.
     # v2: day-bound welcome finishes before the opening commercial block.
     # v3: packing uses measured duration_ms for timed media.
-    PICKER_VERSION = "v3"
+    # v4: delayed slots keep plan occupancy at emit time; day-bound close follows packed end.
+    PICKER_VERSION = "v4"
 
     def initialize(station:, for_date:)
       @station = station
@@ -122,9 +123,16 @@ module Playlists
           media_asset_id: item.media_asset_id,
           display_duration_seconds: item.display_duration_seconds,
           duration_ms: item.media_asset.duration_ms,
+          duration_seconds: packing_seconds_for(item.media_asset),
           updated_at: iso(item.updated_at)
         }
       end
+    end
+
+    def packing_seconds_for(asset)
+      return if asset.duration_ms.present?
+
+      asset.duration_seconds
     end
 
     def screen_rotation_ids

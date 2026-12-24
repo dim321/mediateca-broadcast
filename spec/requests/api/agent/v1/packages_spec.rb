@@ -20,6 +20,13 @@ RSpec.describe 'Api::Agent::V1::Packages', type: :request do
       expect(response.parsed_body).to include('version', 'etag', 'items', 'screen_map')
       expect(response.parsed_body['items']).to contain_exactly(item_for(plan, screen, media_asset))
       expect(response.parsed_body['screen_map']).to eq(screen.id.to_s => [ plan.id ])
+      response.parsed_body['items'].each do |item|
+        expect(item.keys).not_to include('duration_ms', 'offset_ms')
+        Array(item.dig('rotation', 'items')).each do |rotation_item|
+          expect(rotation_item.keys).not_to include('duration_ms', 'offset_ms')
+          expect(rotation_item.fetch('media').keys).not_to include('duration_ms', 'offset_ms')
+        end
+      end
     end
 
     it 'returns an empty package for a station without matching plans' do
@@ -92,6 +99,7 @@ RSpec.describe 'Api::Agent::V1::Packages', type: :request do
       filename: 'clip.mp4',
       content_type: 'video/mp4'
     )
+    media_asset.duration_ms = 10_040
     media_asset.save!
     media_asset.broadcast_file.attach(
       io: StringIO.new('transport stream'),

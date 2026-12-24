@@ -221,6 +221,27 @@ RSpec.describe MediaTranscodeJob, type: :job do
     expect(Media::BroadcastFileProbeJob).to have_been_enqueued.with(asset.id)
   end
 
+  it "enqueues a duration probe when encode writes geometry without duration_ms" do
+    asset = create_video_asset
+    allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
+      FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
+    end
+    allow(Media::BroadcastFileProbe).to receive(:probe_from_path).and_return(
+      Media::BroadcastFileProbe::ProbeResult.new(
+        fields: { "width" => 1080, "height" => 1920 },
+        duration_ms: nil,
+        duration_seconds: nil
+      )
+    )
+    clear_enqueued_jobs
+
+    described_class.perform_now(asset.id)
+
+    expect(asset.reload).to be_ready
+    expect(asset.duration_ms).to be_nil
+    expect(Media::BroadcastFileProbeJob).to have_been_enqueued.with(asset.id)
+  end
+
   private
 
   def create_video_asset(metadata: {}, orientation: :portrait, strip_audio: true)

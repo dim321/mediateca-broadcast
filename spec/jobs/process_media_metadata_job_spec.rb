@@ -115,5 +115,6 @@ RSpec.describe ProcessMediaMetadataJob, type: :job do
       .to have_enqueued_job(MediaTranscodeJob).with(asset.id)
 
     expect(asset.reload).to be_processing
+    expect(asset.duration_ms).to be_nil
   end
 end

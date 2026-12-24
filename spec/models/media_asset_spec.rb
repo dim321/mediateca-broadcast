@@ -279,6 +279,32 @@ RSpec.describe MediaAsset, type: :model do
         video.update!(duration_ms: 10_040)
       }.to have_enqueued_job(Playlists::GenerateForDateJob)
     end
+
+    it "enqueues regen when duration_seconds changes while duration_ms is still nil" do
+      station = create_playlist_station!
+      screen = create(:screen, station: station)
+      org = create(:organization, :client)
+      filler = create_clip_rotation!(organization: org)
+      ads = create(:rotation, organization: org)
+      video = create(
+        :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+        organization: org, duration_seconds: 10
+      )
+      create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 10)
+      create_cyclic_portrait!(station, filler_rotation: filler)
+      occupy_with_clips!(
+        screen: screen,
+        organization: org,
+        rotation: ads,
+        starts_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 9, 0, 0),
+        ends_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 21, 0, 0)
+      )
+      clear_enqueued_jobs
+
+      expect {
+        video.update!(duration_seconds: 12)
+      }.to have_enqueued_job(Playlists::GenerateForDateJob)
+    end
   end
 
   describe "destroy" do

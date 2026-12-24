@@ -68,7 +68,10 @@ null, the millisecond keys are omitted. `starts_at` is
 including a fractional second when the offset is not a whole second; otherwise
 it is `broadcast_day_starts_at + offset_seconds`. Timed video and audio pack
 from the delivery-file duration (`media_assets.duration_ms`) once that value is
-stored; images keep `display_duration_seconds`. Video media uses the prepared
+stored; images keep `display_duration_seconds`. After deploy, operators run
+`bin/rails media:enqueue_missing_duration_probes` so existing ready video and
+audio receive measured `duration_ms`, then horizon regen rebuilds playlists.
+Video media uses the prepared
 `broadcast_file` (`.ts`); non-video uses the original file. An item without a
 delivery attachment is omitted. Old agents that ignore unknown JSON keys keep
 parsing the integer fields. `GET /api/agent/v1/package` is unchanged.

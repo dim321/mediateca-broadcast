@@ -87,6 +87,9 @@ class MediaTranscodeJob < ApplicationJob
       attrs[:duration_ms] = broadcast_probe.duration_ms unless broadcast_probe.duration_ms.nil?
       attrs[:duration_seconds] = broadcast_probe.duration_seconds unless broadcast_probe.duration_seconds.nil?
       media_asset.update!(attrs)
+      media_asset.reload
+      Media::BroadcastFileProbeJob.perform_later(media_asset.id) if
+        Media::BroadcastFileProbe.duration_needed?(media_asset)
       return
     end
 
@@ -121,7 +124,10 @@ class MediaTranscodeJob < ApplicationJob
           "transcode_warning_class" => error.class.name
         )
       )
-      Media::BroadcastFileProbeJob.perform_later(media_asset.id) unless Media::BroadcastFileProbe.present?(media_asset)
+      if Media::BroadcastFileProbe.needed?(media_asset) ||
+          Media::BroadcastFileProbe.duration_needed?(media_asset)
+        Media::BroadcastFileProbeJob.perform_later(media_asset.id)
+      end
       return
     end
 

@@ -57,4 +57,23 @@ RSpec.describe Playlists::Fingerprint do
     expect(rebuilt.version).to eq(first.version + 1)
     expect(item_screen_ids(rebuilt.items.find(&:filler?))).to include(screen.id)
   end
+
+  it "changes when integer duration_seconds changes while duration_ms is still nil" do
+    station = create_playlist_station!
+    create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create(:rotation, organization: org)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: org, duration_seconds: 10
+    )
+    create(:rotation_item, rotation: filler, media_asset: video, display_duration_seconds: 10)
+    create_cyclic_portrait!(station, filler_rotation: filler)
+
+    first = described_class.call(station: station, for_date: PlaylistGeneration::WEDNESDAY)
+    video.update!(duration_seconds: 12)
+    changed = described_class.call(station: station.reload, for_date: PlaylistGeneration::WEDNESDAY)
+
+    expect(changed).not_to eq(first)
+  end
 end

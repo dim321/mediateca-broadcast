@@ -866,4 +866,61 @@ RSpec.describe Playlists::GenerateForDate do
     expect(commercials.second.offset_ms).to eq(3_600_040)
     expect(commercials.second.offset_seconds).to eq(3600)
   end
+
+  it "places day-bound close at or after a measured commercial that overruns window close" do
+    station = create_playlist_station!(hours: { "wed" => [ { "start" => "09:00", "end" => "10:00" } ] })
+    screen = create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create_clip_rotation!(organization: org)
+    close = create_clip_rotation!(organization: org)
+    ads = create(:rotation, organization: org)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: org, duration_seconds: 3600, duration_ms: 3_600_040
+    )
+    create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 3600)
+    create_cyclic_portrait!(station, filler_rotation: filler, frequencies: [ 1 ], close_rotation: close)
+    occupy_with_clips!(
+      screen: screen,
+      organization: org,
+      rotation: ads,
+      starts_at: local_slot(9),
+      ends_at: local_slot(10)
+    )
+
+    playlist = generate!(station).playlist
+    commercial = playlist.items.find(&:media_plan?)
+    close_item = playlist.items.find { |item| item.service? && item.media_asset_id == close.ordered_items.first.media_asset_id }
+
+    expect(commercial.offset_ms + commercial.duration_ms).to eq(3_600_040)
+    expect(close_item.offset_ms).to be >= commercial.offset_ms + commercial.duration_ms
+  end
+
+  it "does not start a delayed commercial after the occupying plan ends" do
+    station = create_playlist_station!(hours: { "wed" => [ { "start" => "09:00", "end" => "11:00" } ] })
+    screen = create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create_clip_rotation!(organization: org)
+    ads = create(:rotation, organization: org)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: org, duration_seconds: 3600, duration_ms: 3_600_040
+    )
+    create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 3600)
+    create_cyclic_portrait!(station, filler_rotation: filler, frequencies: [ 2 ])
+    occupy_order_claim!(
+      screen: screen,
+      organization: org,
+      rotation: ads,
+      starts_at: local_slot(9),
+      ends_at: local_slot(10),
+      shows_per_hour: 2
+    )
+
+    commercials = generate!(station).playlist.items.select(&:media_plan?)
+    plan_end_ms = 3_600_000
+
+    expect(commercials).not_to be_empty
+    expect(commercials.map(&:offset_ms)).to all(be < plan_end_ms)
+  end
 end

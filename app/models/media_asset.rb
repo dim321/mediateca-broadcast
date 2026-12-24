@@ -264,7 +264,11 @@ class MediaAsset < ApplicationRecord
   end
 
   def should_enqueue_rotation_regen?
-    became_ready_service_clip? || saved_change_to_duration_ms?
+    became_ready_service_clip? || saved_change_to_duration_ms? || unmeasured_duration_seconds_changed?
+  end
+
+  def unmeasured_duration_seconds_changed?
+    duration_ms.nil? && saved_change_to_duration_seconds?
   end
 
   def enqueue_rotation_regen
