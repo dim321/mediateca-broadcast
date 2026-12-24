@@ -923,4 +923,72 @@ RSpec.describe Playlists::GenerateForDate do
     expect(commercials).not_to be_empty
     expect(commercials.map(&:offset_ms)).to all(be < plan_end_ms)
   end
+
+  it "does not start a delayed commercial after the operating window closes" do
+    station = create_playlist_station!(hours: { "wed" => [ { "start" => "09:00", "end" => "10:00" } ] })
+    screen = create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create_clip_rotation!(organization: org)
+    close = create_clip_rotation!(organization: org)
+    ads = create(:rotation, organization: org)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: org, duration_seconds: 3600, duration_ms: 3_600_040
+    )
+    create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 3600)
+    create_cyclic_portrait!(station, filler_rotation: filler, frequencies: [ 2 ], close_rotation: close)
+    occupy_order_claim!(
+      screen: screen,
+      organization: org,
+      rotation: ads,
+      starts_at: local_slot(9),
+      ends_at: local_slot(11),
+      shows_per_hour: 2
+    )
+
+    playlist = generate!(station).playlist
+    commercials = playlist.items.select(&:media_plan?)
+    close_item = playlist.items.find { |item| item.service? && item.media_asset_id == close.ordered_items.first.media_asset_id }
+    window_end_ms = 3_600_000
+
+    expect(commercials).not_to be_empty
+    expect(commercials.map(&:offset_ms)).to all(be < window_end_ms)
+    expect(close_item.offset_ms).to be >= commercials.map { |item| item.offset_ms + item.duration_ms }.max
+  end
+
+  it "does not start a delayed insertion after the operating window closes" do
+    station = create_playlist_station!(hours: { "wed" => [ { "start" => "09:00", "end" => "10:00" } ] })
+    screen = create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create_clip_rotation!(organization: org)
+    insertion = create_clip_rotation!(organization: org)
+    ads = create(:rotation, organization: org)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: org, duration_seconds: 3600, duration_ms: 3_600_040
+    )
+    create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 3600)
+    create_cyclic_portrait!(
+      station,
+      filler_rotation: filler,
+      frequencies: [ 2 ],
+      insertion_time: "09:45",
+      insertion_rotation: insertion
+    )
+    occupy_order_claim!(
+      screen: screen,
+      organization: org,
+      rotation: ads,
+      starts_at: local_slot(9),
+      ends_at: local_slot(11),
+      shows_per_hour: 2
+    )
+
+    playlist = generate!(station).playlist
+    insertions = playlist.items.select(&:insertion?)
+    window_end_ms = 3_600_000
+
+    expect(playlist.items.select(&:media_plan?)).not_to be_empty
+    expect(insertions.map(&:offset_ms)).to all(be < window_end_ms)
+  end
 end

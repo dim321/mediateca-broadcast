@@ -6,7 +6,8 @@ module Playlists
     # v2: day-bound welcome finishes before the opening commercial block.
     # v3: packing uses measured duration_ms for timed media.
     # v4: delayed slots keep plan occupancy at emit time; day-bound close follows packed end.
-    PICKER_VERSION = "v4"
+    # v5: delayed slots do not start a new clip at or after operating-window close.
+    PICKER_VERSION = "v5"
 
     def initialize(station:, for_date:)
       @station = station

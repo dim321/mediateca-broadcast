@@ -136,6 +136,8 @@ module Playlists
       scheduled += slots.flat_map do |slot_start, slot_end, index, count, covering|
         wall_ms = offset_ms(slot_start)
         emit_ms = slot_start == opening ? packed_until_ms : [ wall_ms, packed_until_ms ].max
+        next [] if emit_ms >= window_end_ms_for(windows, slot_start)
+
         covering_at_emit = plans_active_at(covering, emit_ms)
         matching = timed
           .select { |event| slot_start <= event[:at] && event[:at] < slot_end }
@@ -584,6 +586,11 @@ module Playlists
 
     def offset_ms(time)
       ((time - anchor) * 1000).round
+    end
+
+    def window_end_ms_for(windows, slot_start)
+      window = windows.find { |entry| entry[:start] <= slot_start && slot_start < entry[:end] }
+      offset_ms(window[:end])
     end
 
     def time_at_ms(offset)
