@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "zlib"
 
 RSpec.describe Playlists::PackageV3FromPlaylists do
   include ActiveJob::TestHelper
@@ -227,5 +228,41 @@ RSpec.describe Playlists::PackageV3FromPlaylists do
     expect(package[:catalog]).to all(include(:url, :mime_type))
     expect(package[:catalog].map { |row| row[:url] }).to all(be_present)
     expect(package[:catalog].map { |row| row[:mime_type] }).to all(be_present)
+  end
+
+  it "shrinks repeated URL bytes and does not grow the gzipped body versus v2" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(
+      station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset, duration_seconds: 3600
+    )
+    19.times do |index|
+      add_playlist_item(
+        today, screen, position: index + 2, offset_seconds: index + 1, asset: asset, duration_seconds: 3600
+      )
+    end
+    create_day_playlist(
+      station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset, duration_seconds: 3600
+    )
+
+    v2 = Playlists::PackageFromPlaylists.call(station: station)
+    v3 = described_class.call(station: station)
+    v2_url_bytes = v2[:entries].sum { |entry| entry[:media][:url].bytesize }
+    v3_url_bytes = v3[:catalog].sum { |row| row[:url].bytesize }
+    v2_gz = gzip_bytes(Playlists::PackageFromPlaylists.call_serialized(station: station).body)
+    v3_gz = gzip_bytes(described_class.call_serialized(station: station).body)
+
+    expect(v3[:etag]).to eq(v3[:version])
+    expect(Playlists::PackageFromPlaylists.call(station: station)[:etag]).to eq(v2[:etag])
+    expect(v3_url_bytes).to be < v2_url_bytes
+    expect(v3_gz.bytesize).to be <= v2_gz.bytesize
+  end
+
+  def gzip_bytes(body)
+    io = StringIO.new
+    writer = Zlib::GzipWriter.new(io)
+    writer.write(body)
+    writer.close
+    io.string
   end
 end
