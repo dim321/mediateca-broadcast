@@ -2,40 +2,19 @@
 
 module Playlists
   class PackageV3FromPlaylists < BaseService
-    # Inserts a pre-serialized JSON fragment into JSON.generate output verbatim
-    # so catalog and entries are serialized once for the response body.
-    class RawJson
-      def initialize(json)
-        @json = json
-      end
-
-      def to_json(*)
-        @json
-      end
-    end
-
     class SerializedPackage
       attr_reader :etag
 
-      def initialize(etag:, generated_at:, valid_until:, catalog:, entries:, catalog_json:, entries_json:)
+      def initialize(etag:, generated_at:, valid_until:, catalog:, entries:)
         @etag = etag
         @generated_at = generated_at
         @valid_until = valid_until
         @catalog = catalog
         @entries = entries
-        @catalog_json = catalog_json
-        @entries_json = entries_json
       end
 
       def body
-        @body ||= JSON.generate(
-          version: etag,
-          etag: etag,
-          generated_at: generated_at,
-          valid_until: valid_until,
-          catalog: RawJson.new(catalog_json),
-          entries: RawJson.new(entries_json)
-        )
+        @body ||= JSON.generate(to_h)
       end
 
       def to_h
@@ -51,7 +30,7 @@ module Playlists
 
       private
 
-      attr_reader :generated_at, :valid_until, :catalog, :entries, :catalog_json, :entries_json
+      attr_reader :generated_at, :valid_until, :catalog, :entries
     end
 
     def self.call_serialized(...)
@@ -68,7 +47,6 @@ module Playlists
     end
 
     def call_serialized
-      @media_urls = {}
       @catalog_rows = {}
 
       dates = EnqueueRegen.horizon_dates(station)
@@ -88,9 +66,7 @@ module Playlists
         generated_at: now.iso8601,
         valid_until: (now + station.offline_cache_hours.hours).iso8601,
         catalog: catalog,
-        entries: entries,
-        catalog_json: JSON.generate(catalog),
-        entries_json: JSON.generate(entries)
+        entries: entries
       )
     end
 
@@ -110,18 +86,8 @@ module Playlists
     end
 
     def entry_payload(playlist, item)
-      attachment = item.media_asset.broadcast_delivery_attachment
-      return unless attachment
-
-      url = media_url(attachment)
-      mime_type = attachment.blob.content_type
-      return if url.blank? || mime_type.blank?
-
-      @catalog_rows[item.media_asset_id] = {
-        id: item.media_asset_id,
-        url: url,
-        mime_type: mime_type
-      }
+      row = catalog_row(item.media_asset)
+      return unless row
 
       anchor = playlist.broadcast_day_starts_at
       payload = {
@@ -141,8 +107,25 @@ module Playlists
       payload
     end
 
+    def catalog_row(asset)
+      return @catalog_rows[asset.id] if @catalog_rows.key?(asset.id)
+
+      @catalog_rows[asset.id] = build_catalog_row(asset)
+    end
+
+    def build_catalog_row(asset)
+      attachment = asset.broadcast_delivery_attachment
+      return unless attachment
+
+      url = Agent::BroadcastMediaUrl.call(attachment, station:)
+      mime_type = attachment.blob.content_type
+      return if url.blank? || mime_type.blank?
+
+      { id: asset.id, url: url, mime_type: mime_type }
+    end
+
     def catalog_for(entries)
-      entries.map { |entry| entry[:media_id] }.uniq.sort.filter_map { |media_id| @catalog_rows[media_id] }
+      entries.map { |entry| entry[:media_id] }.uniq.sort.map { |media_id| @catalog_rows.fetch(media_id) }
     end
 
     def unfinished?(entry)
@@ -157,33 +140,6 @@ module Playlists
       return Rational(duration_ms, 1000) if duration_ms.to_i.positive?
 
       entry[:duration_seconds]
-    end
-
-    def media_url(attachment)
-      key = media_url_cache_key(attachment)
-      return @media_urls[key] if @media_urls.key?(key)
-
-      @media_urls[key] = Agent::BroadcastMediaUrl.call(attachment, station:)
-    end
-
-    def media_url_cache_key(attachment)
-      blob = attachment.blob
-      attachment_record = attachment.respond_to?(:attachment) ? attachment.attachment : attachment
-      attachment_id = attachment_record.id if attachment_record.respond_to?(:id)
-      attachment_name = attachment.name if attachment.respond_to?(:name)
-      variation_key = attachment.variation.key if attachment.respond_to?(:variation)
-
-      [
-        attachment.class.name,
-        attachment_id,
-        attachment_name,
-        blob.id,
-        blob.key,
-        blob.service_name,
-        blob.filename.to_s,
-        blob.content_type,
-        variation_key
-      ]
     end
   end
 end

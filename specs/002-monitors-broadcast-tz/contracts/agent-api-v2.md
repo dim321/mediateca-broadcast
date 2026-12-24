@@ -1,8 +1,9 @@
 # Agent API v2
 
-Successor of [`agent-api-v1.md`](agent-api-v1.md). New station agents pull
-`GET /api/agent/v2/package`. v1 remains frozen for agents still on the overlapping
-MediaPlan shape.
+Successor of [`agent-api-v1.md`](agent-api-v1.md). This contract stays frozen for
+station agents that have not updated. Updated agents pull
+[`GET /api/agent/v3/package`](agent-api-v3.md). v1 remains frozen for agents still
+on the overlapping MediaPlan shape.
 
 ## Authentication
 

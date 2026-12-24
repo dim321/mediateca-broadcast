@@ -63,7 +63,7 @@ Patterns:
 | `docs/plans/` | Implementation plans |
 | `docs/brainstorms/` | Design notes before a plan |
 | `docs/guides/` | Human onboarding / manager guide |
-| `specs/002-monitors-broadcast-tz/contracts/` | Agent API v1 (frozen) and v2 |
+| `specs/002-monitors-broadcast-tz/contracts/` | Agent API v1 (frozen), v2 (frozen), and v3 |
 
 Older `specs/001-*` and `.specify/` snapshots can lag the tree (they may still mention Devise/Sidekiq). Prefer `CONCEPTS.md`, `docs/solutions/`, and the current code.
 
