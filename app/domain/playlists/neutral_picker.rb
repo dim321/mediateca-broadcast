@@ -22,7 +22,7 @@ module Playlists
       rotation.ordered_items.filter_map.with_index do |item, index|
         next unless eligible?(item)
 
-        { media_asset: item.media_asset, duration_seconds: duration_for(item), position: index }
+        pick_for(item).merge(position: index)
       end
     end
 
@@ -33,7 +33,16 @@ module Playlists
     def next_pick
       item = sequence[@cursor % sequence.size]
       @cursor += 1
-      { media_asset: item.media_asset, duration_seconds: duration_for(item) }
+      pick_for(item)
+    end
+
+    def pick_for(item)
+      duration_ms = duration_ms_for(item)
+      {
+        media_asset: item.media_asset,
+        duration_ms: duration_ms,
+        duration_seconds: [ duration_ms.to_i / 1000, 1 ].max
+      }
     end
 
     def build_sequence
@@ -54,9 +63,9 @@ module Playlists
       return false unless asset.broadcast_delivery_attachment
       return false unless medium_matches?(asset)
 
-      duration = duration_for(item)
-      return false if duration.blank? || duration <= 0
-      return false if min_seconds.present? && duration < min_seconds
+      duration_ms = duration_ms_for(item)
+      return false if duration_ms.blank? || duration_ms <= 0
+      return false if min_seconds.present? && duration_ms < min_seconds * 1000
 
       true
     end
@@ -69,9 +78,19 @@ module Playlists
       end
     end
 
-    def duration_for(item)
-      raw = item.display_duration_seconds.presence || item.media_asset.duration_seconds
-      raw&.to_i
+    def duration_ms_for(item)
+      asset = item.media_asset
+      if asset.image?
+        seconds = item.display_duration_seconds.presence || asset.duration_seconds
+        return seconds.to_i * 1000 if seconds.present?
+
+        return
+      end
+
+      return asset.duration_ms if asset.duration_ms.present?
+      return asset.duration_seconds.to_i * 1000 if asset.duration_seconds.present?
+
+      nil
     end
 
     def rng

@@ -115,24 +115,26 @@ module Playlists
       return unless attachment
 
       anchor = playlist.broadcast_day_starts_at
-      starts_at = anchor + item.offset_seconds.seconds if anchor
 
-      {
+      payload = {
         for_date: playlist.for_date.iso8601,
         broadcast_day_starts_at: anchor&.iso8601,
         position: item.position,
-        offset_seconds: item.offset_seconds,
-        starts_at: starts_at&.iso8601,
-        duration_seconds: item.duration_seconds,
-        source_kind: item.source_kind,
-        media_plan_id: item.media_plan_id,
-        screen_ids: item.screens.map(&:id).sort,
-        media: {
-          id: item.media_asset_id,
-          url: media_url(attachment),
-          mime_type: attachment.blob.content_type
-        }
+        offset_seconds: item.offset_seconds
       }
+      payload[:offset_ms] = item.offset_ms if item.millisecond_timing?
+      payload[:starts_at] = item.starts_at_from(anchor)
+      payload[:duration_seconds] = item.duration_seconds
+      payload[:duration_ms] = item.duration_ms if item.millisecond_timing?
+      payload[:source_kind] = item.source_kind
+      payload[:media_plan_id] = item.media_plan_id
+      payload[:screen_ids] = item.screens.map(&:id).sort
+      payload[:media] = {
+        id: item.media_asset_id,
+        url: media_url(attachment),
+        mime_type: attachment.blob.content_type
+      }
+      payload
     end
 
     def media_url(attachment)

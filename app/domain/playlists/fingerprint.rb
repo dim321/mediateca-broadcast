@@ -4,7 +4,10 @@ module Playlists
   class Fingerprint < BaseService
     # Bump when emission order changes so stored playlists rebuild.
     # v2: day-bound welcome finishes before the opening commercial block.
-    PICKER_VERSION = "v2"
+    # v3: packing uses measured duration_ms for timed media.
+    # v4: delayed slots keep plan occupancy at emit time; day-bound close follows packed end.
+    # v5: delayed slots do not start a new clip at or after operating-window close.
+    PICKER_VERSION = "v5"
 
     def initialize(station:, for_date:)
       @station = station
@@ -114,15 +117,23 @@ module Playlists
       rotation_ids = (screen_rotation_ids + occupying_plans.map(&:rotation_id)).uniq
       return [] if rotation_ids.empty?
 
-      RotationItem.where(rotation_id: rotation_ids).order(:rotation_id, :position, :id).map do |item|
+      RotationItem.where(rotation_id: rotation_ids).includes(:media_asset).order(:rotation_id, :position, :id).map do |item|
         {
           id: item.id,
           position: item.position,
           media_asset_id: item.media_asset_id,
           display_duration_seconds: item.display_duration_seconds,
+          duration_ms: item.media_asset.duration_ms,
+          duration_seconds: packing_seconds_for(item.media_asset),
           updated_at: iso(item.updated_at)
         }
       end
+    end
+
+    def packing_seconds_for(asset)
+      return if asset.duration_ms.present?
+
+      asset.duration_seconds
     end
 
     def screen_rotation_ids

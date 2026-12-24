@@ -96,6 +96,8 @@ module Playlists
         media_asset_id: entry[:media_asset_id],
         offset_seconds: entry[:offset_seconds],
         duration_seconds: entry[:duration_seconds],
+        duration_ms: entry[:duration_ms],
+        offset_ms: entry[:offset_ms],
         source_kind: entry[:source_kind],
         media_plan_id: entry[:media_plan_id],
         created_at: now,
@@ -129,88 +131,95 @@ module Playlists
       cycle = cycle_blocks(portrait)
       timed = timed_slot_events(portrait)
       slots = build_slots(windows, screen, portrait)
-      scheduled, prelude_until = day_bound_emissions(screen, portrait, windows, pickers)
+      scheduled, packed_until_ms = day_bound_welcome_emissions(screen, portrait, windows, pickers)
       opening = windows.first[:start]
       scheduled += slots.flat_map do |slot_start, slot_end, index, count, covering|
-        emit_at = slot_start == opening ? prelude_until : slot_start
+        wall_ms = offset_ms(slot_start)
+        emit_ms = slot_start == opening ? packed_until_ms : [ wall_ms, packed_until_ms ].max
+        next [] if emit_ms >= window_end_ms_for(windows, slot_start)
+
+        covering_at_emit = plans_active_at(covering, emit_ms)
         matching = timed
           .select { |event| slot_start <= event[:at] && event[:at] < slot_end }
           .map { |event| event[:block] }
           .sort_by(&:position)
-        if matching.any?
+        items = if matching.any?
           cycle_index += 1 if cycle.any?
-          matching.flat_map { |block| emit_timed_slot_block(block, screen, portrait, emit_at, pickers) }
+          matching.flat_map { |block| emit_timed_slot_block(block, screen, portrait, emit_ms, pickers) }
         elsif Playlists::HourGrid.catalog_frequencies(covering).any?
-          emit_beat_slot(screen, portrait, emit_at, index, count, covering, pickers)
+          emit_beat_slot(screen, portrait, emit_ms, index, count, covering_at_emit, pickers)
         elsif cycle.empty?
           []
         else
           block = cycle[cycle_index % cycle.size]
           cycle_index += 1
-          emit_cycle_block(block, screen, portrait, emit_at, pickers)
+          emit_cycle_block(block, screen, portrait, emit_ms, pickers)
         end
+        packed_until_ms = packed_end_ms(items, packed_until_ms)
+        items
       end
-      fill_neutral_gaps(scheduled, screen, portrait, windows, pickers)
+      scheduled = fill_neutral_gaps(scheduled, screen, portrait, windows, pickers)
+      scheduled + day_bound_close_emissions(screen, portrait, windows, pickers, scheduled)
     end
 
-    def emit_timed_slot_block(block, screen, portrait, slot_start, pickers)
+    def emit_timed_slot_block(block, screen, portrait, emit_ms, pickers)
       if block.insertion?
-        emit_insertion(block, screen, portrait, slot_start, pickers)
+        emit_insertion(block, screen, portrait, emit_ms, pickers)
       else
         pick = take_from_block(block, screen, pickers, min_seconds: nil)
-        return [ emission(pick, screen, slot_start, "service") ] if pick
+        return [ emission(pick, screen, emit_ms, "service") ] if pick
 
         warn_once("service timed block #{block.kind} has no eligible clips")
         []
       end
     end
 
-    def emit_insertion(block, screen, portrait, slot_start, pickers)
+    def emit_insertion(block, screen, portrait, emit_ms, pickers)
       pick = take_from_block(block, screen, pickers, min_seconds: portrait.neutral_min_seconds)
-      return [ emission(pick, screen, slot_start, "insertion") ] if pick
+      return [ emission(pick, screen, emit_ms, "insertion") ] if pick
 
       warn_once("insertion rotation #{block.rotation_id} has no eligible clips")
       []
     end
 
-    def emit_cycle_block(block, screen, portrait, slot_start, pickers)
+    def emit_cycle_block(block, screen, portrait, emit_ms, pickers)
       case block.kind
       when "commercial"
-        emit_commercial(screen, portrait, slot_start, pickers)
+        emit_commercial(screen, portrait, emit_ms, pickers)
       when "filler"
         []
       when "service_header_start", "service_header_end"
-        emit_service_cycle(block, screen, slot_start, pickers)
+        emit_service_cycle(block, screen, emit_ms, pickers)
       else
         []
       end
     end
 
-    def emit_commercial(screen, portrait, slot_start, pickers)
-      plans = occupying_plans_for(screen, slot_start)
+    def emit_commercial(screen, portrait, emit_ms, pickers)
+      plans = occupying_plans_for(screen, time_at_ms(emit_ms))
       return emit_commercial_fallback(portrait) if plans.empty?
 
       if plans.one? && plans.first.advertising_order_line_id.nil?
-        return emit_single_plan_commercial(plans.first, screen, portrait, slot_start, pickers)
+        return emit_single_plan_commercial(plans.first, screen, portrait, emit_ms, pickers)
       end
 
-      emit_mixed_commercial(plans, screen, portrait, slot_start, pickers)
+      emit_mixed_commercial(plans, screen, portrait, emit_ms, pickers)
     end
 
-    def emit_single_plan_commercial(plan, screen, portrait, slot_start, pickers)
+    def emit_single_plan_commercial(plan, screen, portrait, emit_ms, pickers)
       clips = commercial_clips(plan, screen, pickers)
       return [] if clips.empty?
 
-      wrap_commercial_emissions(plan.commercial?, screen, portrait, slot_start, pickers) do |offset|
+      wrap_commercial_emissions(plan.commercial?, screen, portrait, emit_ms, pickers) do |offset|
         clips.map do |clip|
           item = emission(clip, screen, offset, "media_plan", media_plan_id: plan.id)
-          offset += clip[:duration_seconds]
+          offset += packing_duration_ms(clip)
           item
         end
       end
     end
 
-    def emit_beat_slot(screen, portrait, slot_start, index, slot_count, covering, pickers)
+    def emit_beat_slot(screen, portrait, emit_ms, index, slot_count, covering, pickers)
       hitters = covering.select { |plan| Playlists::HourGrid.catalog_hit?(plan, index, slot_count) }
       extras = covering.select do |plan|
         plan.commercial? && plan.shows_per_hour.present? && !Playlists::HourGrid.catalog_frequency?(plan.shows_per_hour)
@@ -218,10 +227,10 @@ module Playlists
       players = hitters + extras
       return emit_commercial_fallback(portrait) if players.empty?
 
-      emit_mixed_commercial(players, screen, portrait, slot_start, pickers, clips_per_plan: 1)
+      emit_mixed_commercial(players, screen, portrait, emit_ms, pickers, clips_per_plan: 1)
     end
 
-    def emit_mixed_commercial(plans, screen, portrait, slot_start, pickers, clips_per_plan: nil)
+    def emit_mixed_commercial(plans, screen, portrait, emit_ms, pickers, clips_per_plan: nil)
       remaining = portrait.max_commercial_in_row
       batches = []
       plans.each do |plan|
@@ -239,24 +248,24 @@ module Playlists
       end
       return [] if batches.empty?
 
-      wrap_commercial_emissions(plans.any?(&:commercial?), screen, portrait, slot_start, pickers) do |offset|
+      wrap_commercial_emissions(plans.any?(&:commercial?), screen, portrait, emit_ms, pickers) do |offset|
         round_robin_plan_clips(batches).map do |plan, clip|
           item = emission(clip, screen, offset, "media_plan", media_plan_id: plan.id)
-          offset += clip[:duration_seconds]
+          offset += packing_duration_ms(clip)
           item
         end
       end
     end
 
-    def wrap_commercial_emissions(wrap, screen, portrait, slot_start, pickers)
-      offset = offset_seconds(slot_start)
+    def wrap_commercial_emissions(wrap, screen, portrait, emit_ms, pickers)
+      offset = emit_ms
       items = []
       if wrap
         header_blocks(portrait, "service_header_start").each do |block|
           pick = take_from_block(block, screen, pickers, min_seconds: nil)
           if pick
             items << emission(pick, screen, offset, "service")
-            offset += pick[:duration_seconds]
+            offset += packing_duration_ms(pick)
           else
             warn_once("service header start has no eligible clips")
           end
@@ -265,14 +274,14 @@ module Playlists
       items.concat(yield(offset))
       if items.any?
         last = items.last
-        offset = last[:offset_seconds] + last[:duration_seconds]
+        offset = last[:offset_ms] + last[:duration_ms]
       end
       if wrap
         header_blocks(portrait, "service_header_end").each do |block|
           pick = take_from_block(block, screen, pickers, min_seconds: nil)
           if pick
             items << emission(pick, screen, offset, "service")
-            offset += pick[:duration_seconds]
+            offset += packing_duration_ms(pick)
           else
             warn_once("service header end has no eligible clips")
           end
@@ -312,8 +321,8 @@ module Playlists
       extras = []
       occupied = merged_ranges(emissions)
       windows.each do |window|
-        cursor = offset_seconds(window[:start])
-        finish = offset_seconds(window[:end])
+        cursor = offset_ms(window[:start])
+        finish = offset_ms(window[:end])
         next if finish <= cursor
 
         occupied.each do |start_at, end_at|
@@ -331,7 +340,7 @@ module Playlists
 
     def merged_ranges(emissions)
       emissions
-        .map { |entry| [ entry[:offset_seconds], entry[:offset_seconds] + entry[:duration_seconds] ] }
+        .map { |entry| [ entry[:offset_ms], entry[:offset_ms] + entry[:duration_ms] ] }
         .sort_by(&:first)
         .each_with_object([]) do |(start_at, end_at), merged|
           if merged.empty? || start_at > merged.last[1]
@@ -344,7 +353,7 @@ module Playlists
 
     def pack_neutral_gap(extras, block, screen, portrait, pickers, from, to)
       window = to - from
-      return if window < portrait.neutral_min_seconds
+      return if window < portrait.neutral_min_seconds * 1000
 
       catalog = neutral_catalog(pickers, block, screen, portrait)
       if catalog.empty?
@@ -352,9 +361,9 @@ module Playlists
         return
       end
 
-      NeutralGapFill.call(clips: catalog, window_seconds: window).each do |pick|
+      NeutralGapFill.call(clips: catalog, window_ms: window).each do |pick|
         extras << emission(pick, screen, from, "filler")
-        from += pick.fetch(:duration_seconds)
+        from += packing_duration_ms(pick)
       end
     end
 
@@ -371,9 +380,9 @@ module Playlists
       ).eligible_picks
     end
 
-    def emit_service_cycle(block, screen, slot_start, pickers)
+    def emit_service_cycle(block, screen, emit_ms, pickers)
       pick = take_from_block(block, screen, pickers, min_seconds: nil)
-      return [ emission(pick, screen, slot_start, "service") ] if pick
+      return [ emission(pick, screen, emit_ms, "service") ] if pick
 
       warn_once("service header block has no eligible clips")
       []
@@ -416,11 +425,14 @@ module Playlists
     end
 
     def emission(pick, screen, time_or_offset, source_kind, media_plan_id: nil)
-      offset = time_or_offset.is_a?(Integer) ? time_or_offset : offset_seconds(time_or_offset)
+      offset_ms = time_or_offset.is_a?(Integer) ? time_or_offset : offset_ms(time_or_offset)
+      duration_ms = packing_duration_ms(pick)
       {
         media_asset_id: pick[:media_asset].id,
-        duration_seconds: pick[:duration_seconds],
-        offset_seconds: offset,
+        duration_ms: duration_ms,
+        offset_ms: offset_ms,
+        duration_seconds: [ duration_ms / 1000, 1 ].max,
+        offset_seconds: offset_ms / 1000,
         source_kind: source_kind,
         media_plan_id: media_plan_id,
         screen_ids: [ screen.id ]
@@ -429,19 +441,26 @@ module Playlists
 
     def merge_emissions(emissions)
       emissions
-        .group_by { |entry| [ entry[:offset_seconds], entry[:media_asset_id], entry[:source_kind], entry[:media_plan_id] ] }
+        .group_by { |entry| [ entry[:offset_ms], entry[:media_asset_id], entry[:source_kind], entry[:media_plan_id] ] }
         .map do |_key, rows|
           rows.first.merge(screen_ids: rows.flat_map { |row| row[:screen_ids] }.uniq.sort)
         end
-        .sort_by { |entry| [ entry[:offset_seconds], entry[:source_kind].to_s, entry[:media_asset_id] ] }
+        .sort_by { |entry| [ entry[:offset_ms], entry[:source_kind].to_s, entry[:media_asset_id] ] }
     end
 
-    def occupying_plans_for(screen, slot_start)
+    def occupying_plans_for(screen, instant)
       occupying_plans.select do |plan|
-        next false unless plan_covers_screen?(plan, screen)
-
-        plan.starts_at <= slot_start && slot_start < plan.ends_at
+        plan_covers_screen?(plan, screen) && plan_active_at?(plan, instant)
       end
+    end
+
+    def plans_active_at(plans, emit_ms)
+      instant = time_at_ms(emit_ms)
+      plans.select { |plan| plan_active_at?(plan, instant) }
+    end
+
+    def plan_active_at?(plan, instant)
+      plan.starts_at <= instant && instant < plan.ends_at
     end
 
     def plan_covers_screen?(plan, screen)
@@ -480,29 +499,36 @@ module Playlists
       end
     end
 
-    def day_bound_emissions(screen, portrait, windows, pickers)
-      open_at = windows.first[:start]
-      close_at = windows.last[:end]
+    def day_bound_welcome_emissions(screen, portrait, windows, pickers)
+      cursor_ms = offset_ms(windows.first[:start])
       emissions = []
-      cursor = open_at
       header_blocks(portrait, "service_welcome").reject { |block| block.time_of_day.present? }.each do |block|
         pick = take_from_block(block, screen, pickers, min_seconds: nil)
         if pick
-          emissions << emission(pick, screen, cursor, "service")
-          cursor += pick[:duration_seconds]
+          emissions << emission(pick, screen, cursor_ms, "service")
+          cursor_ms += packing_duration_ms(pick)
         else
           warn_once("service welcome has no eligible clips")
         end
       end
+      [ emissions, cursor_ms ]
+    end
+
+    def day_bound_close_emissions(screen, portrait, windows, pickers, scheduled)
+      close_ms = offset_ms(windows.last[:end])
+      packed_until_ms = packed_end_ms(scheduled, close_ms)
+      close_offset_ms = [ close_ms, packed_until_ms ].max
+      emissions = []
       header_blocks(portrait, "service_close").reject { |block| block.time_of_day.present? }.each do |block|
         pick = take_from_block(block, screen, pickers, min_seconds: nil)
         if pick
-          emissions << emission(pick, screen, close_at, "service")
+          emissions << emission(pick, screen, close_offset_ms, "service")
+          close_offset_ms += packing_duration_ms(pick)
         else
           warn_once("service close has no eligible clips")
         end
       end
-      [ emissions, cursor ]
+      emissions
     end
 
     def header_blocks(portrait, kind)
@@ -558,8 +584,27 @@ module Playlists
       nil
     end
 
-    def offset_seconds(time)
-      (time - anchor).to_i
+    def offset_ms(time)
+      ((time - anchor) * 1000).round
+    end
+
+    def window_end_ms_for(windows, slot_start)
+      window = windows.find { |entry| entry[:start] <= slot_start && slot_start < entry[:end] }
+      offset_ms(window[:end])
+    end
+
+    def time_at_ms(offset)
+      anchor + Rational(offset, 1000)
+    end
+
+    def packing_duration_ms(pick)
+      pick[:duration_ms].presence || pick[:duration_seconds].to_i * 1000
+    end
+
+    def packed_end_ms(items, packed_until_ms)
+      items.reduce(packed_until_ms) do |latest, item|
+        [ latest, item[:offset_ms] + item[:duration_ms] ].max
+      end
     end
 
     def zone

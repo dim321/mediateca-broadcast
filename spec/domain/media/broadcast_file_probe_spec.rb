@@ -54,6 +54,7 @@ RSpec.describe Media::BroadcastFileProbe do
       allow(Media::MetadataExtractor).to receive(:call).and_return(
         Media::MetadataExtractor::Result.new(
           duration_seconds: 10,
+          duration_ms: 10_040,
           metadata: {
             "streams" => [
               {
@@ -81,6 +82,7 @@ RSpec.describe Media::BroadcastFileProbe do
       allow(Media::MetadataExtractor).to receive(:call).and_return(
         Media::MetadataExtractor::Result.new(
           duration_seconds: nil,
+          duration_ms: nil,
           metadata: { "probe_error" => "ffprobe_failed" },
           refined_content_kind: "video"
         )
@@ -101,11 +103,17 @@ RSpec.describe Media::BroadcastFileProbe do
         content_type: "video/mp2t"
       )
       blob_id = asset.broadcast_file.blob_id
-      allow(described_class).to receive(:fields_from_path).and_return(
-        "width" => 1080,
-        "height" => 1920,
-        "sample_aspect_ratio" => "1:1",
-        "display_aspect_ratio" => "9:16"
+      allow(described_class).to receive(:probe_from_path).and_return(
+        described_class::ProbeResult.new(
+          fields: {
+            "width" => 1080,
+            "height" => 1920,
+            "sample_aspect_ratio" => "1:1",
+            "display_aspect_ratio" => "9:16"
+          },
+          duration_ms: 10_040,
+          duration_seconds: 10
+        )
       )
 
       described_class.call(asset)
@@ -116,6 +124,8 @@ RSpec.describe Media::BroadcastFileProbe do
         "sample_aspect_ratio" => "1:1",
         "display_aspect_ratio" => "9:16"
       )
+      expect(asset.duration_ms).to eq(10_040)
+      expect(asset.duration_seconds).to eq(10)
       expect(asset.broadcast_file).to be_attached
       expect(asset.broadcast_file.blob_id).to eq(blob_id)
     end

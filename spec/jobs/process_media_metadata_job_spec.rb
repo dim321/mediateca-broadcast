@@ -16,6 +16,7 @@ RSpec.describe ProcessMediaMetadataJob, type: :job do
 
     result = Media::MetadataExtractor::Result.new(
       duration_seconds: nil,
+      duration_ms: nil,
       metadata: { "probe" => "ok" },
       refined_content_kind: "image"
     )
@@ -27,6 +28,33 @@ RSpec.describe ProcessMediaMetadataJob, type: :job do
     asset.reload
     expect(asset).to be_ready
     expect(asset.metadata).to include("probe" => "ok")
+    expect(asset.duration_ms).to be_nil
+  end
+
+  it "stores audio duration_ms from the original delivery file" do
+    allow(described_class).to receive(:perform_later)
+    asset = build(:media_asset, organization: organization, uploaded_by: user, content_kind: :audio)
+    asset.file.attach(
+      io: StringIO.new("source audio"),
+      filename: "source.mp3",
+      content_type: "audio/mpeg"
+    )
+    asset.save!
+    result = Media::MetadataExtractor::Result.new(
+      duration_seconds: 10,
+      duration_ms: 10_040,
+      metadata: { "probe" => "ok" },
+      refined_content_kind: "audio"
+    )
+    allow(Media::MetadataExtractor).to receive(:call).and_return(result)
+    allow(Media::PreviewGenerator).to receive(:call)
+
+    described_class.perform_now(asset.id)
+
+    asset.reload
+    expect(asset).to be_ready
+    expect(asset.duration_seconds).to eq(10)
+    expect(asset.duration_ms).to eq(10_040)
   end
 
   it "marks failed when processing raises" do
@@ -76,6 +104,7 @@ RSpec.describe ProcessMediaMetadataJob, type: :job do
     asset.save!
     result = Media::MetadataExtractor::Result.new(
       duration_seconds: 30,
+      duration_ms: 30_000,
       metadata: { "probe" => "ok" },
       refined_content_kind: "video"
     )
@@ -86,5 +115,6 @@ RSpec.describe ProcessMediaMetadataJob, type: :job do
       .to have_enqueued_job(MediaTranscodeJob).with(asset.id)
 
     expect(asset.reload).to be_processing
+    expect(asset.duration_ms).to be_nil
   end
 end

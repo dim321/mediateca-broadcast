@@ -2,19 +2,19 @@
 
 module Playlists
   class NeutralGapFill
-    def self.call(clips:, window_seconds:)
-      new(clips: clips, window_seconds: window_seconds).call
+    def self.call(clips:, window_ms:)
+      new(clips: clips, window_ms: window_ms).call
     end
 
-    def initialize(clips:, window_seconds:)
+    def initialize(clips:, window_ms:)
       @clips = Array(clips)
-      @window_seconds = window_seconds.to_i
+      @window_ms = window_ms.to_i
     end
 
     def call
-      return [] if window_seconds <= 0 || ranked.empty?
+      return [] if window_ms <= 0 || ranked.empty?
 
-      remaining = window_seconds
+      remaining = window_ms
       index = 0
       placed = []
       while remaining.positive?
@@ -22,7 +22,7 @@ module Playlists
         break unless choice
 
         placed << choice.fetch(:clip)
-        remaining -= choice.fetch(:clip).fetch(:duration_seconds)
+        remaining -= duration_ms_for(choice.fetch(:clip))
         index = choice.fetch(:next_index)
       end
       placed
@@ -30,22 +30,26 @@ module Playlists
 
     private
 
-    attr_reader :clips, :window_seconds
+    attr_reader :clips, :window_ms
 
     def ranked
-      @ranked ||= clips.sort_by { |clip| [ -clip.fetch(:duration_seconds).to_i, clip[:position].to_i ] }
+      @ranked ||= clips.sort_by { |clip| [ -duration_ms_for(clip), clip[:position].to_i ] }
     end
 
     def next_fit(start_index, remaining)
       ranked.size.times do |offset|
         idx = (start_index + offset) % ranked.size
         clip = ranked[idx]
-        duration = clip.fetch(:duration_seconds).to_i
+        duration = duration_ms_for(clip)
         next if duration <= 0 || duration > remaining
 
         return { clip: clip, next_index: (idx + 1) % ranked.size }
       end
       nil
+    end
+
+    def duration_ms_for(clip)
+      clip[:duration_ms].presence || clip[:duration_seconds].to_i * 1000
     end
   end
 end

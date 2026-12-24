@@ -8,6 +8,7 @@
 #  content_kind            :string           not null
 #  content_type            :string           not null
 #  content_validated_at    :datetime
+#  duration_ms             :integer
 #  duration_seconds        :integer
 #  metadata                :jsonb            not null
 #  orientation             :string           default("portrait"), not null
@@ -183,7 +184,7 @@ class MediaAsset < ApplicationRecord
   after_create_commit :enqueue_metadata_processing
 
   after_update_commit :broadcast_card_refresh, if: :should_broadcast_card_refresh?
-  after_update_commit :enqueue_service_rotation_regen, if: :became_ready_service_clip?
+  after_update_commit :enqueue_rotation_regen, if: :should_enqueue_rotation_regen?
   after_update_commit :enqueue_finalize_neutral_theme_upload, if: :should_enqueue_finalize_neutral_theme_upload?
 
   def display_duration
@@ -262,7 +263,15 @@ class MediaAsset < ApplicationRecord
     content_type_service? && saved_change_to_processing_status? && ready?
   end
 
-  def enqueue_service_rotation_regen
+  def should_enqueue_rotation_regen?
+    became_ready_service_clip? || saved_change_to_duration_ms? || unmeasured_duration_seconds_changed?
+  end
+
+  def unmeasured_duration_seconds_changed?
+    duration_ms.nil? && saved_change_to_duration_seconds?
+  end
+
+  def enqueue_rotation_regen
     rotations.distinct.find_each { |rotation| Playlists::EnqueueRegen.from_rotation(rotation) }
   end
 

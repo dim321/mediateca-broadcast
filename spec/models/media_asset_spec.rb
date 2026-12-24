@@ -10,9 +10,12 @@ require "rails_helper"
 #  content_kind            :string           not null
 #  content_type            :string           not null
 #  content_validated_at    :datetime
+#  duration_ms             :integer
 #  duration_seconds        :integer
 #  metadata                :jsonb            not null
+#  orientation             :string           default("portrait"), not null
 #  processing_status       :string           default("pending"), not null
+#  strip_audio             :boolean          default(TRUE), not null
 #  visibility              :string           not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
@@ -240,6 +243,67 @@ RSpec.describe MediaAsset, type: :model do
           html: I18n.t("enums.media_asset.processing_status.ready")
         )
       )
+    end
+  end
+
+  describe "measured duration regen" do
+    include ActiveJob::TestHelper
+    include ActiveSupport::Testing::TimeHelpers
+
+    around do |example|
+      travel_to(Time.utc(2026, 9, 2, 12, 0, 0), &example)
+    end
+
+    it "enqueues regen for stations using a commercial rotation after duration_ms is written" do
+      station = create_playlist_station!
+      screen = create(:screen, station: station)
+      org = create(:organization, :client)
+      filler = create_clip_rotation!(organization: org)
+      ads = create(:rotation, organization: org)
+      video = create(
+        :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+        organization: org, duration_seconds: 10
+      )
+      create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 10)
+      create_cyclic_portrait!(station, filler_rotation: filler)
+      occupy_with_clips!(
+        screen: screen,
+        organization: org,
+        rotation: ads,
+        starts_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 9, 0, 0),
+        ends_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 21, 0, 0)
+      )
+      clear_enqueued_jobs
+
+      expect {
+        video.update!(duration_ms: 10_040)
+      }.to have_enqueued_job(Playlists::GenerateForDateJob)
+    end
+
+    it "enqueues regen when duration_seconds changes while duration_ms is still nil" do
+      station = create_playlist_station!
+      screen = create(:screen, station: station)
+      org = create(:organization, :client)
+      filler = create_clip_rotation!(organization: org)
+      ads = create(:rotation, organization: org)
+      video = create(
+        :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+        organization: org, duration_seconds: 10
+      )
+      create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 10)
+      create_cyclic_portrait!(station, filler_rotation: filler)
+      occupy_with_clips!(
+        screen: screen,
+        organization: org,
+        rotation: ads,
+        starts_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 9, 0, 0),
+        ends_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 21, 0, 0)
+      )
+      clear_enqueued_jobs
+
+      expect {
+        video.update!(duration_seconds: 12)
+      }.to have_enqueued_job(Playlists::GenerateForDateJob)
     end
   end
 

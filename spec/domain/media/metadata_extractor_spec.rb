@@ -12,6 +12,26 @@ RSpec.describe Media::MetadataExtractor do
       expect(result.refined_content_kind).to eq("image")
     end
 
+    it "stores millisecond duration without truncating the packing value" do
+      payload = {
+        "format" => { "format_name" => "mpegts", "duration" => "10.040" },
+        "streams" => [
+          {
+            "codec_type" => "video",
+            "codec_name" => "h264",
+            "width" => 1080,
+            "height" => 1920
+          }
+        ]
+      }.to_json
+      allow(Open3).to receive(:capture3).and_return([ payload, "", instance_double(Process::Status, success?: true) ])
+
+      result = described_class.call("/tmp/broadcast.ts", declared_content_type: "video/mp2t")
+
+      expect(result.duration_seconds).to eq(10)
+      expect(result.duration_ms).to eq(10_040)
+    end
+
     it "persists width, height, SAR, and DAR from the video stream" do
       payload = {
         "format" => { "format_name" => "mpegts", "duration" => "12.0" },

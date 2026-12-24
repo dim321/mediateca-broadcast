@@ -18,14 +18,17 @@ RSpec.describe Playlists::PackageFromPlaylists do
     [ station, screen ]
   end
 
-  def add_playlist_item(playlist, screen, position:, offset_seconds:, asset:, source_kind: "filler", media_plan: nil)
+  def add_playlist_item(playlist, screen, position:, offset_seconds:, asset:, source_kind: "filler", media_plan: nil,
+    duration_seconds: 10, duration_ms: nil, offset_ms: nil)
     create(
       :playlist_item,
       playlist: playlist,
       media_asset: asset,
       position: position,
       offset_seconds: offset_seconds,
-      duration_seconds: 10,
+      duration_seconds: duration_seconds,
+      duration_ms: duration_ms,
+      offset_ms: offset_ms,
       source_kind: source_kind,
       media_plan: media_plan
     ).tap do |item|
@@ -127,6 +130,72 @@ RSpec.describe Playlists::PackageFromPlaylists do
     expect(today[:offset_seconds]).to eq(90)
     expect(today[:source_kind]).to eq("filler")
     expect(today[:media_plan_id]).to be_nil
+  end
+
+  it "keeps integer duration_seconds and offset_seconds in the v2 entry (AE3)" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 90, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+
+    entry = described_class.call(station: station)[:entries].find { |row| row[:for_date] == "2026-09-02" }
+
+    expect(entry[:duration_seconds]).to be_a(Integer)
+    expect(entry[:offset_seconds]).to be_a(Integer)
+  end
+
+  it "omits millisecond keys and keeps integer starts_at when ms columns are null" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 90, asset: asset)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+
+    today = described_class.call(station: station)[:entries].find { |entry| entry[:for_date] == "2026-09-02" }
+
+    expect(today).not_to have_key(:duration_ms)
+    expect(today).not_to have_key(:offset_ms)
+    expect(today[:starts_at]).to eq("2026-09-02T02:01:30Z")
+  end
+
+  it "includes duration_ms and offset_ms matching the playlist item" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 10, asset: asset)
+    today.items.first.update!(duration_ms: 10_040, offset_ms: 10_040, duration_seconds: 10, offset_seconds: 10)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+
+    entry = described_class.call(station: station)[:entries].find { |row| row[:for_date] == "2026-09-02" }
+
+    expect(entry[:duration_ms]).to eq(10_040)
+    expect(entry[:offset_ms]).to eq(10_040)
+    expect(entry[:duration_seconds]).to eq(10)
+    expect(entry[:offset_seconds]).to eq(10)
+  end
+
+  it "computes starts_at from millisecond offset when offset_ms is present" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 10, asset: asset)
+    today.items.first.update!(duration_ms: 10_040, offset_ms: 10_040, duration_seconds: 10, offset_seconds: 10)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+
+    entry = described_class.call(station: station)[:entries].find { |row| row[:for_date] == "2026-09-02" }
+
+    expect(entry[:starts_at]).to eq("2026-09-02T02:00:10.040Z")
+  end
+
+  it "changes the package etag when duration_ms changes" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    today.items.first.update!(duration_ms: 10_040, offset_ms: 0, duration_seconds: 10, offset_seconds: 0)
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: asset)
+
+    before = described_class.call(station: station)[:etag]
+    today.items.first.update!(duration_ms: 10_080)
+    after = described_class.call(station: station)[:etag]
+
+    expect(after).not_to eq(before)
   end
 
   it "signs media.url as an absolute station GET when the station endpoint is set" do
