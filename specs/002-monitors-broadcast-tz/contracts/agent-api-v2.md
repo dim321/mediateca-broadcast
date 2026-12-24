@@ -38,8 +38,10 @@ the version.
       "broadcast_day_starts_at": "2026-09-02T02:00:00Z",
       "position": 1,
       "offset_seconds": 0,
+      "offset_ms": 0,
       "starts_at": "2026-09-02T02:00:00Z",
       "duration_seconds": 10,
+      "duration_ms": 10040,
       "source_kind": "service",
       "media_plan_id": null,
       "screen_ids": [7, 8],
@@ -58,9 +60,18 @@ the version.
 
 `entries` concatenates **current** playlists whose local calendar dates overlap
 `[now, now + offline_cache_hours]` (location TZ), ordered by `for_date` then
-`position`. `starts_at` is `broadcast_day_starts_at + offset_seconds`. Video media
-uses the prepared `broadcast_file` (`.ts`); non-video uses the original file. An
-item without a delivery attachment is omitted.
+`position`. `duration_seconds` and `offset_seconds` stay integers for old agents,
+UI, and covering. When the current item has both `duration_ms` and `offset_ms`,
+the entry also includes those integer millisecond fields; if either column is
+null, the millisecond keys are omitted. `starts_at` is
+`broadcast_day_starts_at + offset_ms` when millisecond timing is present,
+including a fractional second when the offset is not a whole second; otherwise
+it is `broadcast_day_starts_at + offset_seconds`. Timed video and audio pack
+from the delivery-file duration (`media_assets.duration_ms`) once that value is
+stored; images keep `display_duration_seconds`. Video media uses the prepared
+`broadcast_file` (`.ts`); non-video uses the original file. An item without a
+delivery attachment is omitted. Old agents that ignore unknown JSON keys keep
+parsing the integer fields. `GET /api/agent/v1/package` is unchanged.
 
 `media.url` matches v1: absolute station-host presigned GET when
 `AWS_STATION_ENDPOINT_URL_S3` is set, otherwise a relative Rails proxy path.
