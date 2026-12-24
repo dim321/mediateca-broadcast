@@ -55,6 +55,31 @@ RSpec.describe Agent::ScreenTimelines do
     expect(screen).to be_persisted
   end
 
+  it "hashes millisecond starts_at when the playlist item has offset_ms" do
+    station = wiring_station
+    screen = wired_screen(station, ip: "192.168.33.182")
+    asset = create(:media_asset, :ready, :with_png_file)
+    playlists = cover_horizon_with_slot(station, screen, asset:)
+    playlists.each do |playlist|
+      playlist.items.first.update!(offset_ms: 10_040, duration_ms: 10_040, offset_seconds: 10, duration_seconds: 10)
+    end
+
+    result = described_class.call(station:)
+    slots = [ HORIZON_DAY, HORIZON_DAY + 1 ].map do |date|
+      {
+        for_date: date.iso8601,
+        offset_seconds: 10,
+        offset_ms: 10_040,
+        starts_at: (Time.utc(date.year, date.month, date.day, 2, 0, 0) + Rational(10_040, 1000)).iso8601(3),
+        duration_seconds: 10,
+        duration_ms: 10_040,
+        media_id: asset.id
+      }
+    end
+
+    expect(result.digests_by_screen_id[screen.id]).to eq(Digest::SHA256.hexdigest(JSON.generate(slots)))
+  end
+
   it "uses a null starts_at when the playlist has no broadcast-day anchor" do
     station = wiring_station
     screen = wired_screen(station, ip: "192.168.33.182")

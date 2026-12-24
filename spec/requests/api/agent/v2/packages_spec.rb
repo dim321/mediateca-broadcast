@@ -148,6 +148,40 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       expect(response.parsed_body["entries"].first.dig("media", "id")).to eq(replacement.id)
     end
 
+    it "includes millisecond timing beside integer v2 fields" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      today_item = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
+      today_item.update!(duration_ms: 10_040, offset_ms: 10_040, duration_seconds: 10, offset_seconds: 10)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      entry = response.parsed_body["entries"].find { |row| row["for_date"] == "2026-09-02" }
+      expect(entry.values_at("duration_seconds", "offset_seconds")).to all(be_a(Integer))
+      expect(entry.values_at("duration_ms", "offset_ms")).to eq([ 10_040, 10_040 ])
+      expect(entry["starts_at"]).to eq("2026-09-02T02:00:10.040Z")
+    end
+
+    it "keeps GET /api/agent/v1/package without millisecond keys" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      token = station.assign_agent_token!
+
+      get "/api/agent/v1/package", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("items", "screen_map")
+      expect(response.parsed_body).not_to have_key("entries")
+      Array(response.parsed_body["items"]).each do |item|
+        expect(item.keys).not_to include("duration_ms", "offset_ms")
+      end
+    end
+
     it "returns 401 without a valid agent token" do
       get "/api/agent/v2/package", as: :json
 

@@ -60,6 +60,21 @@ class PlaylistItem < ApplicationRecord
   validates :media_plan_id, presence: true, if: :media_plan?
   validate :must_have_screens
 
+  def millisecond_timing?
+    !duration_ms.nil? && !offset_ms.nil?
+  end
+
+  def starts_at_from(anchor)
+    return unless anchor
+
+    if millisecond_timing?
+      starts_at = anchor + Rational(offset_ms, 1000)
+      offset_ms % 1000 == 0 ? starts_at.iso8601 : starts_at.iso8601(3)
+    else
+      (anchor + offset_seconds.seconds).iso8601
+    end
+  end
+
   private
 
   def must_have_screens

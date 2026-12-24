@@ -37,7 +37,15 @@ module Agent
 
     def slots_for(screen, playlists)
       playlists.flat_map { |playlist| slots_from(playlist, screen) }
-        .sort_by { |slot| [ slot[:for_date], slot[:offset_seconds], slot[:media_id], slot[:duration_seconds], slot[:starts_at].to_s ] }
+        .sort_by { |slot|
+          [
+            slot[:for_date],
+            slot[:offset_ms] || (slot[:offset_seconds] * 1000),
+            slot[:media_id],
+            slot[:duration_ms] || slot[:duration_seconds],
+            slot[:starts_at].to_s
+          ]
+        }
     end
 
     def slots_from(playlist, screen)
@@ -45,15 +53,13 @@ module Agent
         next unless item.screens.any? { |candidate| candidate.id == screen.id }
         next unless item.media_asset.broadcast_delivery_attachment
 
-        anchor = playlist.broadcast_day_starts_at
-        starts_at = anchor + item.offset_seconds.seconds if anchor
-        {
-          for_date: playlist.for_date.iso8601,
-          offset_seconds: item.offset_seconds,
-          starts_at: starts_at&.iso8601,
-          duration_seconds: item.duration_seconds,
-          media_id: item.media_asset_id
-        }
+        slot = { for_date: playlist.for_date.iso8601, offset_seconds: item.offset_seconds }
+        slot[:offset_ms] = item.offset_ms if item.millisecond_timing?
+        slot[:starts_at] = item.starts_at_from(playlist.broadcast_day_starts_at)
+        slot[:duration_seconds] = item.duration_seconds
+        slot[:duration_ms] = item.duration_ms if item.millisecond_timing?
+        slot[:media_id] = item.media_asset_id
+        slot
       end
     end
 
