@@ -246,6 +246,41 @@ RSpec.describe MediaAsset, type: :model do
     end
   end
 
+  describe "measured duration regen" do
+    include ActiveJob::TestHelper
+    include ActiveSupport::Testing::TimeHelpers
+
+    around do |example|
+      travel_to(Time.utc(2026, 9, 2, 12, 0, 0), &example)
+    end
+
+    it "enqueues regen for stations using a commercial rotation after duration_ms is written" do
+      station = create_playlist_station!
+      screen = create(:screen, station: station)
+      org = create(:organization, :client)
+      filler = create_clip_rotation!(organization: org)
+      ads = create(:rotation, organization: org)
+      video = create(
+        :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+        organization: org, duration_seconds: 10
+      )
+      create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 10)
+      create_cyclic_portrait!(station, filler_rotation: filler)
+      occupy_with_clips!(
+        screen: screen,
+        organization: org,
+        rotation: ads,
+        starts_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 9, 0, 0),
+        ends_at: Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 2, 21, 0, 0)
+      )
+      clear_enqueued_jobs
+
+      expect {
+        video.update!(duration_ms: 10_040)
+      }.to have_enqueued_job(Playlists::GenerateForDateJob)
+    end
+  end
+
   describe "destroy" do
     it "removes rotation items and keeps the rotation and its other clips" do
       asset = create(:media_asset, :ready, :content_validated, :with_png_file)

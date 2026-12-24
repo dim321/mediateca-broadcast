@@ -181,6 +181,28 @@ RSpec.describe MediaTranscodeJob, type: :job do
     expect(asset.broadcast_file).to be_attached
   end
 
+  it "reprobes a geometry-complete broadcast_file when duration_ms is missing" do
+    asset = create_video_asset
+    asset.broadcast_file.attach(
+      io: File.open(Rails.root.join("spec/fixtures/files/broadcast.ts")),
+      filename: "source.ts",
+      content_type: "video/mp2t"
+    )
+    asset.update!(
+      processing_status: :ready,
+      metadata: { "broadcast_file" => { "width" => 1080, "height" => 1920 } }
+    )
+    allow(Media::TsEncoder).to receive(:call)
+    allow(Media::BroadcastFileProbe).to receive(:call) do |media_asset|
+      media_asset.update!(duration_ms: 10_040)
+    end
+
+    described_class.perform_now(asset.id)
+
+    expect(Media::BroadcastFileProbe).to have_received(:call)
+    expect(asset.reload.duration_ms).to eq(10_040)
+  end
+
   it "stays ready and enqueues probe retry when post-encode probe is empty" do
     asset = create_video_asset
     allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|

@@ -47,7 +47,7 @@ class MediaTranscodeJob < ApplicationJob
   private
 
   def ensure_ready_with_probe(media_asset)
-    unless Media::BroadcastFileProbe.present?(media_asset)
+    if !Media::BroadcastFileProbe.present?(media_asset) || media_asset.duration_ms.nil?
       begin
         Media::BroadcastFileProbe.call(media_asset)
       rescue Media::BroadcastFileProbe::ProbeFailed => e

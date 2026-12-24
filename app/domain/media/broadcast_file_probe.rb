@@ -37,6 +37,10 @@ module Media
         media_asset.video? && media_asset.broadcast_file.attached? && !present?(media_asset)
       end
 
+      def duration_needed?(media_asset)
+        media_asset.video? && media_asset.broadcast_file.attached? && media_asset.duration_ms.nil?
+      end
+
       def fields_from_path(path)
         probe_from_path(path).fields
       end
