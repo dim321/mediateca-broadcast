@@ -60,14 +60,6 @@ module Media
         )
       end
 
-      def persist_fields!(media_asset, fields)
-        persist_probe!(
-          media_asset,
-          ProbeResult.new(fields:, duration_ms: nil, duration_seconds: nil)
-        )
-        fields
-      end
-
       def persist_probe!(media_asset, probe)
         raise ProbeFailed, "empty_broadcast_probe" unless usable?(probe.fields)
 

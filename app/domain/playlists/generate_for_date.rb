@@ -143,9 +143,9 @@ module Playlists
           .sort_by(&:position)
         items = if matching.any?
           cycle_index += 1 if cycle.any?
-          matching.flat_map { |block| emit_timed_slot_block(block, screen, portrait, slot_start, emit_ms, pickers) }
+          matching.flat_map { |block| emit_timed_slot_block(block, screen, portrait, emit_ms, pickers) }
         elsif Playlists::HourGrid.catalog_frequencies(covering).any?
-          emit_beat_slot(screen, portrait, slot_start, emit_ms, index, count, covering, pickers)
+          emit_beat_slot(screen, portrait, emit_ms, index, count, covering, pickers)
         elsif cycle.empty?
           []
         else
@@ -159,7 +159,7 @@ module Playlists
       fill_neutral_gaps(scheduled, screen, portrait, windows, pickers)
     end
 
-    def emit_timed_slot_block(block, screen, portrait, _slot_start, emit_ms, pickers)
+    def emit_timed_slot_block(block, screen, portrait, emit_ms, pickers)
       if block.insertion?
         emit_insertion(block, screen, portrait, emit_ms, pickers)
       else
@@ -216,7 +216,7 @@ module Playlists
       end
     end
 
-    def emit_beat_slot(screen, portrait, slot_start, emit_ms, index, slot_count, covering, pickers)
+    def emit_beat_slot(screen, portrait, emit_ms, index, slot_count, covering, pickers)
       hitters = covering.select { |plan| Playlists::HourGrid.catalog_hit?(plan, index, slot_count) }
       extras = covering.select do |plan|
         plan.commercial? && plan.shows_per_hour.present? && !Playlists::HourGrid.catalog_frequency?(plan.shows_per_hour)
@@ -358,7 +358,7 @@ module Playlists
         return
       end
 
-      NeutralGapFill.call(clips: catalog, window_seconds: window).each do |pick|
+      NeutralGapFill.call(clips: catalog, window_ms: window).each do |pick|
         extras << emission(pick, screen, from, "filler")
         from += packing_duration_ms(pick)
       end

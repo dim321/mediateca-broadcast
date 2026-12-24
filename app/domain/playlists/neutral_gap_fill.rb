@@ -2,13 +2,13 @@
 
 module Playlists
   class NeutralGapFill
-    def self.call(clips:, window_seconds:)
-      new(clips: clips, window_seconds: window_seconds).call
+    def self.call(clips:, window_ms:)
+      new(clips: clips, window_ms: window_ms).call
     end
 
-    def initialize(clips:, window_seconds:)
+    def initialize(clips:, window_ms:)
       @clips = Array(clips)
-      @window_ms = window_seconds.to_i
+      @window_ms = window_ms.to_i
     end
 
     def call

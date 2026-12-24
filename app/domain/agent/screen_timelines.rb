@@ -42,7 +42,7 @@ module Agent
             slot[:for_date],
             slot[:offset_ms] || (slot[:offset_seconds] * 1000),
             slot[:media_id],
-            slot[:duration_ms] || slot[:duration_seconds],
+            slot[:duration_ms] || (slot[:duration_seconds] * 1000),
             slot[:starts_at].to_s
           ]
         }
