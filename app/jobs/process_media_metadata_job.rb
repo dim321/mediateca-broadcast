@@ -30,6 +30,8 @@ class ProcessMediaMetadataJob < ApplicationJob
         attrs[:content_kind] = result.refined_content_kind
       end
       kind = attrs.fetch(:content_kind, media_asset.content_kind).to_s
+      # Video packing duration comes from the encoded .ts; images have no measured file length.
+      attrs[:duration_ms] = kind == MediaAsset.content_kinds[:audio] ? result.duration_ms : nil
       attrs[:processing_status] = kind == MediaAsset.content_kinds[:video] ? :processing : :ready
       media_asset.update!(attrs)
       MediaTranscodeJob.perform_later(media_asset.id) if media_asset.video?

@@ -71,7 +71,7 @@ class MediaTranscodeJob < ApplicationJob
   end
 
   def probe_local_broadcast_file(path)
-    Media::BroadcastFileProbe.fields_from_path(path)
+    Media::BroadcastFileProbe.probe_from_path(path)
   rescue Media::BroadcastFileProbe::ProbeFailed
     nil
   end
@@ -80,10 +80,12 @@ class MediaTranscodeJob < ApplicationJob
     media_asset.reload
     attrs = { processing_status: :ready }
 
-    if Media::BroadcastFileProbe.usable?(broadcast_probe)
+    if broadcast_probe && Media::BroadcastFileProbe.usable?(broadcast_probe.fields)
       attrs[:metadata] = media_asset.metadata.merge(
-        Media::BroadcastFileProbe::METADATA_KEY => broadcast_probe
+        Media::BroadcastFileProbe::METADATA_KEY => broadcast_probe.fields
       )
+      attrs[:duration_ms] = broadcast_probe.duration_ms unless broadcast_probe.duration_ms.nil?
+      attrs[:duration_seconds] = broadcast_probe.duration_seconds unless broadcast_probe.duration_seconds.nil?
       media_asset.update!(attrs)
       return
     end

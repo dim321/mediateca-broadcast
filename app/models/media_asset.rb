@@ -8,6 +8,7 @@
 #  content_kind            :string           not null
 #  content_type            :string           not null
 #  content_validated_at    :datetime
+#  duration_ms             :integer
 #  duration_seconds        :integer
 #  metadata                :jsonb            not null
 #  orientation             :string           default("portrait"), not null

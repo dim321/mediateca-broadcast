@@ -8,6 +8,8 @@ module Media
     class MissingBroadcastFile < Error; end
     class ProbeFailed < Error; end
 
+    ProbeResult = Data.define(:fields, :duration_ms, :duration_seconds)
+
     METADATA_KEY = "broadcast_file"
     USABLE_KEYS = %w[width height].freeze
 
@@ -18,9 +20,9 @@ module Media
     def call
       raise MissingBroadcastFile, "MediaAsset #{@media_asset.id} has no broadcast_file" unless @media_asset.broadcast_file.attached?
 
-      fields = extract_from_blob(@media_asset.broadcast_file.blob)
-      persist!(fields)
-      fields
+      probe = extract_from_blob(@media_asset.broadcast_file.blob)
+      persist!(probe)
+      probe.fields
     end
 
     class << self
@@ -36,22 +38,41 @@ module Media
       end
 
       def fields_from_path(path)
+        probe_from_path(path).fields
+      end
+
+      def probe_from_path(path)
         result = MetadataExtractor.call(path, declared_content_type: "video/mp2t")
         fields = MetadataExtractor.broadcast_file_fields(result.metadata)
-        return fields if usable?(fields)
+        unless usable?(fields)
+          error = result.metadata.is_a?(Hash) ? result.metadata["probe_error"] : nil
+          raise ProbeFailed, error.presence || "empty_broadcast_probe"
+        end
 
-        error = result.metadata.is_a?(Hash) ? result.metadata["probe_error"] : nil
-        raise ProbeFailed, error.presence || "empty_broadcast_probe"
+        ProbeResult.new(
+          fields: fields,
+          duration_ms: result.duration_ms,
+          duration_seconds: result.duration_seconds
+        )
       end
 
       def persist_fields!(media_asset, fields)
-        raise ProbeFailed, "empty_broadcast_probe" unless usable?(fields)
-
-        media_asset.reload
-        media_asset.update!(
-          metadata: media_asset.metadata.merge(METADATA_KEY => fields)
+        persist_probe!(
+          media_asset,
+          ProbeResult.new(fields:, duration_ms: nil, duration_seconds: nil)
         )
         fields
+      end
+
+      def persist_probe!(media_asset, probe)
+        raise ProbeFailed, "empty_broadcast_probe" unless usable?(probe.fields)
+
+        media_asset.reload
+        attrs = { metadata: media_asset.metadata.merge(METADATA_KEY => probe.fields) }
+        attrs[:duration_ms] = probe.duration_ms unless probe.duration_ms.nil?
+        attrs[:duration_seconds] = probe.duration_seconds unless probe.duration_seconds.nil?
+        media_asset.update!(attrs)
+        probe.fields
       end
 
       def usable?(fields)
@@ -70,12 +91,12 @@ module Media
 
     def extract_from_blob(blob)
       blob.open(tmpdir: Dir.tmpdir) do |tmpfile|
-        self.class.fields_from_path(tmpfile.path)
+        self.class.probe_from_path(tmpfile.path)
       end
     end
 
-    def persist!(fields)
-      self.class.persist_fields!(@media_asset, fields)
+    def persist!(probe)
+      self.class.persist_probe!(@media_asset, probe)
     end
   end
 end

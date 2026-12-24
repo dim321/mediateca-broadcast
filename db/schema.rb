@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_084500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -240,6 +240,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_084500) do
     t.string "visibility", null: false
     t.bigint "content_validated_by_id"
     t.datetime "content_validated_at"
+    t.integer "duration_ms"
     t.index ["content_type"], name: "index_media_assets_on_content_type"
     t.index ["content_validated_by_id"], name: "index_media_assets_on_content_validated_by_id"
     t.index ["organization_id", "created_at"], name: "index_media_assets_on_organization_id_and_created_at", order: { created_at: :desc }

@@ -5,7 +5,7 @@ require "open3"
 
 module Media
   class MetadataExtractor
-    Result = Data.define(:duration_seconds, :metadata, :refined_content_kind)
+    Result = Data.define(:duration_seconds, :duration_ms, :metadata, :refined_content_kind)
 
     STREAM_KEYS = %w[
       codec_type
@@ -31,7 +31,7 @@ module Media
         streams = Array(data["streams"])
         format = data["format"] || {}
 
-        duration_seconds = format["duration"].present? ? format["duration"].to_f.to_i : nil
+        duration_seconds, duration_ms = durations_from_format(format)
         metadata = {
           "format" => format.slice("format_name", "bit_rate"),
           "streams" => streams.map { |s| s.slice(*STREAM_KEYS) }
@@ -41,6 +41,7 @@ module Media
 
         Result.new(
           duration_seconds: duration_seconds,
+          duration_ms: duration_ms,
           metadata: metadata,
           refined_content_kind: refined
         )
@@ -87,9 +88,18 @@ module Media
         end
       end
 
+      def durations_from_format(format)
+        raw = format["duration"]
+        return [ nil, nil ] if raw.blank?
+
+        seconds = raw.to_f
+        [ seconds.to_i, (seconds * 1000).round ]
+      end
+
       def fallback_result(declared_content_type:, error:)
         Result.new(
           duration_seconds: nil,
+          duration_ms: nil,
           metadata: { "probe_error" => error },
           refined_content_kind: kind_from_declared_mime(declared_content_type)
         )

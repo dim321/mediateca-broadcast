@@ -33,6 +33,7 @@ RSpec.describe MediaTranscodeJob, type: :job do
     allow(Media::MetadataExtractor).to receive(:call).and_return(
       Media::MetadataExtractor::Result.new(
         duration_seconds: 10,
+        duration_ms: 10_040,
         metadata: {
           "streams" => [
             {
@@ -57,6 +58,8 @@ RSpec.describe MediaTranscodeJob, type: :job do
       "sample_aspect_ratio" => "1:1",
       "display_aspect_ratio" => "9:16"
     )
+    expect(asset.duration_ms).to eq(10_040)
+    expect(asset.duration_seconds).to eq(10)
   end
 
   it "passes asset orientation and strip_audio into the encoder" do
@@ -183,7 +186,7 @@ RSpec.describe MediaTranscodeJob, type: :job do
     allow(Media::TsEncoder).to receive(:call) do |_input_path, output_path, **_kwargs|
       FileUtils.cp(Rails.root.join("spec/fixtures/files/broadcast.ts"), output_path)
     end
-    allow(Media::BroadcastFileProbe).to receive(:fields_from_path)
+    allow(Media::BroadcastFileProbe).to receive(:probe_from_path)
       .and_raise(Media::BroadcastFileProbe::ProbeFailed, "ffprobe_failed")
     clear_enqueued_jobs
 

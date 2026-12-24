@@ -10,9 +10,12 @@ require "rails_helper"
 #  content_kind            :string           not null
 #  content_type            :string           not null
 #  content_validated_at    :datetime
+#  duration_ms             :integer
 #  duration_seconds        :integer
 #  metadata                :jsonb            not null
+#  orientation             :string           default("portrait"), not null
 #  processing_status       :string           default("pending"), not null
+#  strip_audio             :boolean          default(TRUE), not null
 #  visibility              :string           not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null

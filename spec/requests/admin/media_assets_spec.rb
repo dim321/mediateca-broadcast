@@ -11,6 +11,17 @@ RSpec.describe "Admin media assets", type: :request do
 
   before { sign_in_as(operator) }
 
+  it "keeps measured duration_ms when an operator edits integer duration_seconds" do
+    asset = create(:media_asset, :with_mp4_file, :ready, organization: client_org, duration_seconds: 10, duration_ms: 10_040)
+
+    patch admin_media_asset_path(asset), params: { media_asset: { duration_seconds: 12 } }
+
+    expect(response).to have_http_status(:see_other)
+    asset.reload
+    expect(asset.duration_seconds).to eq(12)
+    expect(asset.duration_ms).to eq(10_040)
+  end
+
   it "renders the index with attached Active Storage files" do
     create(:media_asset, :with_png_file, :ready, organization: client_org)
 
