@@ -7,7 +7,9 @@ require "rails_helper"
 # Table name: playlist_items
 #
 #  id               :bigint           not null, primary key
+#  duration_ms      :integer
 #  duration_seconds :integer          not null
+#  offset_ms        :integer
 #  offset_seconds   :integer          not null
 #  position         :integer          not null
 #  source_kind      :string           not null

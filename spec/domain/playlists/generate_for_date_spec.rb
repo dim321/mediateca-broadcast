@@ -120,13 +120,13 @@ RSpec.describe Playlists::GenerateForDate do
     filler = create(:rotation, organization: org)
     video = create(
       :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
-      organization: org
+      organization: org, duration_seconds: 15
     )
-    audio_filler = create(:media_asset, :ready, :content_validated, :with_mp3_file, organization: org)
+    audio_filler = create(:media_asset, :ready, :content_validated, :with_mp3_file, organization: org, duration_seconds: 15)
     create(:rotation_item, rotation: filler, media_asset: video, display_duration_seconds: 15)
     create(:rotation_item, rotation: filler, media_asset: audio_filler, display_duration_seconds: 15)
     ads = create(:rotation, organization: org)
-    audio_ad = create(:media_asset, :ready, :content_validated, :with_mp3_file, organization: org)
+    audio_ad = create(:media_asset, :ready, :content_validated, :with_mp3_file, organization: org, duration_seconds: 15)
     create(:rotation_item, rotation: ads, media_asset: audio_ad, display_duration_seconds: 15)
     create_cyclic_portrait!(station, filler_rotation: filler)
     occupy_with_clips!(
@@ -802,5 +802,68 @@ RSpec.describe Playlists::GenerateForDate do
     spring = generate!(spring_station, Date.new(2026, 3, 29)).playlist
 
     expect(spring.items.count(&:service?)).to eq(0)
+  end
+
+  it "packs a measured video by duration_ms rather than truncated seconds" do
+    station = create_playlist_station!(hours: { "wed" => [ { "start" => "09:00", "end" => "09:01" } ] })
+    screen = create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create(:rotation, organization: org)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: org, duration_seconds: 10, duration_ms: 10_040
+    )
+    create(:rotation_item, rotation: filler, media_asset: video, display_duration_seconds: 10)
+    create_cyclic_portrait!(station, filler_rotation: filler, frequencies: [ 1 ])
+
+    items = generate!(station).playlist.items.select(&:filler?).sort_by(&:offset_ms)
+
+    expect(items.first.duration_ms).to eq(10_040)
+    expect(items.first.duration_seconds).to eq(10)
+    expect(items.second.offset_ms).to eq(10_040)
+    expect(items.second.offset_seconds).to eq(10)
+    expect(item_screen_ids(items.first)).to eq([ screen.id ])
+  end
+
+  it "packs a PNG from display_duration_seconds" do
+    station = create_playlist_station!(hours: { "wed" => [ { "start" => "09:00", "end" => "09:01" } ] })
+    create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create_clip_rotation!(organization: org, duration: 15)
+    create_cyclic_portrait!(station, filler_rotation: filler, frequencies: [ 1 ])
+
+    item = generate!(station).playlist.items.find(&:filler?)
+
+    expect(item.duration_ms).to eq(15_000)
+    expect(item.duration_seconds).to eq(15)
+    expect(item.offset_ms).to eq(0)
+  end
+
+  it "starts the next hour-grid slot at the packed end when a measured clip overruns" do
+    station = create_playlist_station!(hours: { "wed" => [ { "start" => "09:00", "end" => "11:00" } ] })
+    screen = create(:screen, station: station)
+    org = create(:organization, :client)
+    filler = create_clip_rotation!(organization: org)
+    ads = create(:rotation, organization: org)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: org, duration_seconds: 3600, duration_ms: 3_600_040
+    )
+    create(:rotation_item, rotation: ads, media_asset: video, display_duration_seconds: 3600)
+    create_cyclic_portrait!(station, filler_rotation: filler, frequencies: [ 2 ])
+    occupy_with_clips!(
+      screen: screen,
+      organization: org,
+      rotation: ads,
+      starts_at: local_slot(9),
+      ends_at: local_slot(11)
+    )
+
+    commercials = generate!(station).playlist.items.select(&:media_plan?).sort_by(&:offset_ms)
+
+    expect(commercials.first.offset_ms).to eq(0)
+    expect(commercials.first.duration_ms).to eq(3_600_040)
+    expect(commercials.second.offset_ms).to eq(3_600_040)
+    expect(commercials.second.offset_seconds).to eq(3600)
   end
 end

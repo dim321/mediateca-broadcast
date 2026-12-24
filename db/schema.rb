@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -330,6 +330,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_100000) do
     t.bigint "media_asset_id", null: false
     t.integer "offset_seconds", null: false
     t.integer "duration_seconds", null: false
+    t.integer "duration_ms"
+    t.integer "offset_ms"
     t.string "source_kind", null: false
     t.bigint "media_plan_id"
     t.datetime "created_at", null: false

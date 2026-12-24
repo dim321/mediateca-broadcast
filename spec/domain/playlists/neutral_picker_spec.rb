@@ -22,9 +22,9 @@ RSpec.describe Playlists::NeutralPicker do
     rotation = create(:rotation, organization: organization)
     video = create(
       :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
-      organization: organization
+      organization: organization, duration_seconds: 15
     )
-    audio = create(:media_asset, :ready, :content_validated, :with_mp3_file, organization: organization)
+    audio = create(:media_asset, :ready, :content_validated, :with_mp3_file, organization: organization, duration_seconds: 15)
     create(:rotation_item, rotation: rotation, media_asset: video, display_duration_seconds: 15)
     create(:rotation_item, rotation: rotation, media_asset: audio, display_duration_seconds: 15)
     rotation
@@ -115,5 +115,25 @@ RSpec.describe Playlists::NeutralPicker do
 
     expect(instance.take(2).map { |pick| pick.fetch(:media_asset) }).to eq(assets.first(2))
     expect(instance.take(1).sole.fetch(:media_asset)).to eq(assets[2])
+  end
+
+  it "packs video from measured duration_ms and ignores truncated display seconds" do
+    rotation = create(:rotation, organization: organization)
+    video = create(
+      :media_asset, :ready, :content_validated, :with_mp4_file, :with_broadcast_ts,
+      organization: organization, duration_seconds: 10, duration_ms: 10_040
+    )
+    create(:rotation_item, rotation: rotation, media_asset: video, display_duration_seconds: 10)
+
+    pick = picker(strategy: "ordered", min_seconds: nil, rotation: rotation).take(1).sole
+
+    expect(pick.fetch(:duration_ms)).to eq(10_040)
+    expect(pick.fetch(:duration_seconds)).to eq(10)
+  end
+
+  it "packs a PNG from display_duration_seconds" do
+    pick = picker(strategy: "ordered").take(1).sole
+
+    expect(pick.fetch(:duration_ms)).to eq(15_000)
   end
 end
