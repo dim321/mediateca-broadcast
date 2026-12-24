@@ -143,6 +143,9 @@ Rails.application.routes.draw do
       namespace :v2 do
         get :package, to: "packages#show"
       end
+      namespace :v3 do
+        get :package, to: "packages#show"
+      end
     end
   end
 
