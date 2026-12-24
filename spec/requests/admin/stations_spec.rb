@@ -609,6 +609,7 @@ RSpec.describe "Admin stations", type: :request do
     panel = document.at_css("#agent-package-v2-json")
     expect(button.name).to eq("button")
     expect(button.text).to include(I18n.t("admin.stations.show_agent_package_v2_json"))
+    expect(button["aria-expanded"]).to eq("false")
     expect(panel.key?("hidden")).to be(true)
     expect(panel.text).to include("entries", "screen_map", "etag")
   end
@@ -641,6 +642,7 @@ RSpec.describe "Admin stations", type: :request do
     panel = document.at_css("#agent-package-v3-json")
     expect(button.name).to eq("button")
     expect(button.text).to include(I18n.t("admin.stations.show_agent_package_v3_json"))
+    expect(button["aria-expanded"]).to eq("false")
     expect(panel.key?("hidden")).to be(true)
     expect(panel.text).to include("catalog", "entries", "etag")
     expect(panel.text).not_to include("screen_map")

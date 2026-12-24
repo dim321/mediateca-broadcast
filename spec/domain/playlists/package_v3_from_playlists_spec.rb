@@ -142,7 +142,21 @@ RSpec.describe Playlists::PackageV3FromPlaylists do
 
     package = described_class.call(station: station, now: Time.utc(2026, 9, 2, 2, 0, 5))
 
-    expect(package[:entries].map { |entry| entry[:media_id] }).to include(asset.id)
+    expect(package[:entries].map { |entry| [ entry[:for_date], entry[:position] ] }).to include([ "2026-09-02", 1 ])
+  end
+
+  it "keeps a millisecond clip after duration_seconds ends and drops it at the millisecond end" do
+    station, screen = station_with_screen
+    asset = create(:media_asset, :ready, :with_png_file)
+    today = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset)
+    today.items.first.update!(duration_ms: 10_040, offset_ms: 0, duration_seconds: 10, offset_seconds: 0)
+    fill_horizon(station, screen, asset)
+
+    kept = described_class.call(station: station, now: Time.utc(2026, 9, 2, 2, 0, Rational(10_020, 1000)))
+    dropped = described_class.call(station: station, now: Time.utc(2026, 9, 2, 2, 0, Rational(10_040, 1000)))
+
+    expect(kept[:entries].map { |entry| [ entry[:for_date], entry[:position] ] }).to include([ "2026-09-02", 1 ])
+    expect(dropped[:entries].map { |entry| entry[:for_date] }).to eq([ "2026-09-03" ])
   end
 
   it "omits a position whose starts_at is missing" do
@@ -199,15 +213,20 @@ RSpec.describe Playlists::PackageV3FromPlaylists do
 
   it "keeps the etag when now moves past a clip end and changes it when the catalog URL changes" do
     station, screen = station_with_screen
-    asset = create(:media_asset, :ready, :with_png_file)
-    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: asset, duration_seconds: 10)
-    fill_horizon(station, screen, asset)
+    today_asset = create(:media_asset, :ready, :with_png_file)
+    tomorrow_asset = create(:media_asset, :ready, :with_png_file)
+    create_day_playlist(
+      station, screen, for_date: Date.new(2026, 9, 2), offset_seconds: 0, asset: today_asset, duration_seconds: 10
+    )
+    create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), offset_seconds: 0, asset: tomorrow_asset)
 
     first = described_class.call(station: station, now: Time.utc(2026, 9, 2, 2, 0, 5))
     second = described_class.call(station: station, now: Time.utc(2026, 9, 2, 2, 0, 11))
 
+    expect(first[:catalog].map { |row| row[:id] }).to eq([ today_asset.id, tomorrow_asset.id ].sort)
     expect(second[:etag]).to eq(first[:etag])
     expect(second[:entries].map { |entry| entry[:for_date] }).to eq([ "2026-09-03" ])
+    expect(second[:catalog].map { |row| row[:id] }).to eq([ tomorrow_asset.id ])
 
     allow(Agent::BroadcastMediaUrl).to receive(:call).and_return("https://example.test/rolled")
     rolled = described_class.call(station: station, now: Time.utc(2026, 9, 2, 2, 0, 11))

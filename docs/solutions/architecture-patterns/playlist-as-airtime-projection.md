@@ -40,7 +40,7 @@ A station agent needs a deterministic daily document — commercial slots, fille
 
 The late-August 2026 brainstorm started from that slot writer and an on-the-fly `Agent::PackageBuilder`, with no portrait and no daily playlist row. Leaving the playlist virtual failed the ТЗ (no durable station×date document to join to `PlayLog`); a jsonb portrait was rejected because the grid had to be queryable rows. The fork was a persisted daily projection, not another occupy path. Occupancy stays on occupy/cancel/reschedule; generation is downstream. (session history)
 
-The shipped split is five parts (portrait, playlist, generator, regen, agent with two URLs):
+The shipped split is five parts (portrait, playlist, generator, regen, agent with three URLs):
 
 1. **Portrait** — operator template of the cyclic hour (`BroadcastPortrait` plus blocks). A row with `screen_id` nil is a fleet template (`app/models/broadcast_portrait.rb`, `scope :templates`). Creating a screen copies an assigned template via `Portraits::CopyTemplate` (`app/controllers/admin/screens_controller.rb`). Updating a screen with a `template_id` copies with `replace: true`. Screen operating hours default to the location (`inherit_operating_hours_from_location`); a screen may override. Do not put a portrait on the station.
 
