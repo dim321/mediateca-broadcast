@@ -612,6 +612,23 @@ RSpec.describe "Admin stations", type: :request do
     expect(details.at_css("pre").text).to include("entries", "screen_map", "etag")
   end
 
+  it "hides agent v3 package JSON behind a collapsed details disclosure" do
+    station = create(:station, location: location)
+
+    get admin_station_path(station)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(I18n.t("admin.stations.agent_package_v3"))
+
+    details = Nokogiri::HTML(response.body).at_css('[data-testid="agent-package-v3-json"]')
+    expect(details).to be_present
+    expect(details.name).to eq("details")
+    expect(details["open"]).to be_nil
+    expect(details.at_css("summary").text).to include(I18n.t("admin.stations.show_agent_package_json"))
+    expect(details.at_css("pre").text).to include("catalog", "entries", "etag")
+    expect(details.at_css("pre").text).not_to include("screen_map")
+  end
+
   it "renders agent v1 config JSON on show" do
     station = create(:station, location: location)
     create(:screen, station: station, name: "Lobby TV", orientation: "landscape")

@@ -1117,6 +1117,7 @@ ru:
       template_blank: Шаблон по умолчанию
       template_keep: Не менять текущий
       agent_package_v2: Пакет агента (v2)
+      agent_package_v3: Пакет агента (v3)
       show_agent_package_json: Показать JSON
       agent_config_v1: Конфиг агента (v1)
       telemetry: Телеметрия
