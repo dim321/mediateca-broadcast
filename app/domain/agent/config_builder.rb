@@ -7,20 +7,46 @@ module Agent
     end
 
     def call
-      station.with_lock do
-        timelines = ScreenTimelines.call(station:)
-        ports = StreamChannels::Reconcile.call(
-          station:,
-          digests_by_screen_id: timelines.digests_by_screen_id,
-          horizon_complete: timelines.complete
-        )
-        build_payload(ports)
-      end
+      timelines = timelines_for_config
+      ports = StreamChannels::Reconcile.call(
+        station:,
+        digests_by_screen_id: timelines.digests_by_screen_id,
+        horizon_complete: timelines.complete
+      )
+      build_payload(ports)
     end
 
     private
 
     attr_reader :station
+
+    def timelines_for_config
+      return ScreenTimelines.digests_from_stored_slots(station:) if stored_slots_ready?
+
+      ScreenTimelines.call(station:).tap { backfill_current_slots! }
+    end
+
+    def stored_slots_ready?
+      horizon_playlists.all? { |playlist| !playlist.timeline_slots.nil? && playlist.fingerprint.present? }
+    end
+
+    def backfill_current_slots!
+      horizon_playlists.each do |playlist|
+        next unless playlist.timeline_slots.nil? || playlist.fingerprint.nil?
+
+        Playlist.current.where(id: playlist.id).update_all(
+          timeline_slots: ScreenTimelines.slots_by_screen_id(playlist),
+          updated_at: Time.current
+        )
+      end
+    end
+
+    def horizon_playlists
+      @horizon_playlists ||= station.playlists.current
+        .where(for_date: Playlists::EnqueueRegen.horizon_dates(station))
+        .order(:for_date, :id)
+        .to_a
+    end
 
     def build_payload(ports_by_screen_id)
       payload = {

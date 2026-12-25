@@ -198,5 +198,64 @@ RSpec.describe Agent::ConfigBuilder do
         described_class.call(station:)
       }.not_to have_enqueued_job(Playlists::GenerateForDateJob)
     end
+
+    it "does not load playlist items when stored slots and fingerprint are ready" do
+      station = wiring_station
+      screen = wired_screen(station, ip: "192.168.33.182")
+      asset = create(:media_asset, :ready, :with_png_file)
+      persist_ready_slots(cover_horizon_with_slot(station, screen, asset:))
+
+      sql = sql_during { described_class.call(station:) }
+
+      expect(sql.grep(/playlist_items/i)).to be_empty
+      expect(described_class.call(station:)[:screens].first[:stream_port]).to eq(8091)
+    end
+
+    it "does not treat NULL slots as an empty timeline" do
+      station = wiring_station
+      screen = wired_screen(station, ip: "192.168.33.182")
+      asset = create(:media_asset, :ready, :with_png_file)
+      playlists = cover_horizon_with_slot(station, screen, asset:)
+      playlists.each { |playlist| playlist.update_columns(fingerprint: "ready", timeline_slots: nil) }
+
+      payload = described_class.call(station:)
+
+      expect(payload[:screens].first[:stream_port]).to eq(8091)
+      expect(playlists.map { |playlist| playlist.reload.timeline_slots }).to all(be_present)
+    end
+
+    it "matches the live digest after an on-air media destroy" do
+      station = wiring_station
+      screen = wired_screen(station, ip: "192.168.33.182")
+      kept = create(:media_asset, :ready, :with_png_file)
+      gone = create(:media_asset, :ready, :with_png_file)
+      playlists = cover_horizon(station)
+      playlists.each do |playlist|
+        add_slot(playlist, screen, asset: kept)
+        add_slot(playlist, screen, asset: gone, offset_seconds: 30)
+      end
+      persist_ready_slots(playlists)
+      gone.destroy!
+
+      payload = described_class.call(station:)
+      live = Agent::ScreenTimelines.call(station:)
+
+      expect(payload[:screens].first[:stream_port]).to be_present
+      expect(live.digests_by_screen_id[screen.id]).to be_present
+      expect(station.stream_channels.pluck(:timeline_digest)).to eq([ live.digests_by_screen_id[screen.id] ])
+    end
+  end
+
+  def persist_ready_slots(playlists)
+    playlists.each do |playlist|
+      playlist.update!(fingerprint: "ready", timeline_slots: Agent::ScreenTimelines.slots_by_screen_id(playlist))
+    end
+  end
+
+  def sql_during
+    statements = []
+    callback = lambda { |*, payload| statements << payload[:sql] }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    statements
   end
 end
