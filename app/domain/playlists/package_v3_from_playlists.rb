@@ -37,6 +37,10 @@ module Playlists
       new(...).call_serialized
     end
 
+    def self.call_unclipped(...)
+      new(...).call_unclipped
+    end
+
     def initialize(station:, now: Time.current)
       @station = station
       @now = now
@@ -46,23 +50,22 @@ module Playlists
       call_serialized.to_h
     end
 
+    def call_unclipped
+      unclipped = unclipped_projection
+      {
+        etag: unclipped.fetch(:etag),
+        catalog: unclipped.fetch(:catalog),
+        entries: unclipped.fetch(:entries)
+      }
+    end
+
     def call_serialized
-      @catalog_rows = {}
-
-      dates = EnqueueRegen.horizon_dates(station)
-      playlists = load_playlists(dates)
-      missing = dates - playlists.map(&:for_date)
-      EnqueueRegen.call(station_ids: [ station.id ], dates: missing) if missing.any?
-
-      unclipped_entries = playlists.flat_map { |playlist| entries_for(playlist) }
-      unclipped_catalog = catalog_for(unclipped_entries)
-      etag = Digest::SHA256.hexdigest(JSON.generate(catalog: unclipped_catalog, entries: unclipped_entries))
-
-      entries = unclipped_entries.select { |entry| unfinished?(entry) }
+      unclipped = unclipped_projection
+      entries = unclipped.fetch(:entries).select { |entry| unfinished?(entry) }
       catalog = catalog_for(entries)
 
       SerializedPackage.new(
-        etag: etag,
+        etag: unclipped.fetch(:etag),
         generated_at: now.iso8601,
         valid_until: (now + station.offline_cache_hours.hours).iso8601,
         catalog: catalog,
@@ -73,6 +76,23 @@ module Playlists
     private
 
     attr_reader :station, :now
+
+    def unclipped_projection
+      @catalog_rows = {}
+
+      dates = EnqueueRegen.horizon_dates(station)
+      playlists = load_playlists(dates)
+      missing = dates - playlists.map(&:for_date)
+      EnqueueRegen.call(station_ids: [ station.id ], dates: missing) if missing.any?
+
+      entries = playlists.flat_map { |playlist| entries_for(playlist) }
+      catalog = catalog_for(entries)
+      {
+        etag: Digest::SHA256.hexdigest(JSON.generate(catalog: catalog, entries: entries)),
+        catalog: catalog,
+        entries: entries
+      }
+    end
 
     def load_playlists(dates)
       station.playlists.current.where(for_date: dates)

@@ -7,7 +7,7 @@ RSpec.describe Fleet::DestroyScreen do
   let(:screen) { create(:screen, station: station, network_registered: false) }
 
   it "deletes an unregistered screen with playlist links, play logs, and group membership" do
-    playlist = create(:playlist, station: station)
+    playlist = create(:playlist, station: station, fingerprint: "ready")
     item = create(:playlist_item, playlist: playlist)
     item.playlist_item_screens.delete_all
     create(:playlist_item_screen, playlist_item: item, screen: screen)
@@ -21,6 +21,7 @@ RSpec.describe Fleet::DestroyScreen do
     expect(PlaylistItemScreen.where(screen_id: screen.id)).to be_empty
     expect(PlayLog.where(screen_id: screen.id)).to be_empty
     expect(BroadcastPointGroupMembership.where(screen_id: screen.id)).to be_empty
+    expect(playlist.reload.fingerprint).to be_nil
   end
 
   it "deletes an unregistered screen that only has a draft order line" do

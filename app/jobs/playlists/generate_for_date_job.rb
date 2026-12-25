@@ -9,6 +9,8 @@ module Playlists
       return if station.nil?
 
       GenerateForDate.call(station: station, for_date: Date.iso8601(date_iso))
+      PackageSnapshot.call(station: station, api_version: "v2")
+      PackageSnapshot.call(station: station, api_version: "v3")
     end
   end
 end

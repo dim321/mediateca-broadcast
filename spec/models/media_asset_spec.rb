@@ -393,6 +393,23 @@ RSpec.describe MediaAsset, type: :model do
       expect(PlaylistItem.exists?(sibling.id)).to be true
     end
 
+    it "invalidates a stored package snapshot after deleting on-air media" do
+      asset = create(:media_asset, :ready, :with_png_file)
+      playlist = create(:playlist, fingerprint: "ready")
+      create(:playlist_item, playlist: playlist, media_asset: asset, position: 1)
+      StationPackageSnapshot.create!(
+        station: playlist.station,
+        api_version: "v2",
+        validity_key: "ready",
+        etag: "a" * 64,
+        payload: { "entries_json" => "[]" }
+      )
+
+      asset.destroy!
+
+      expect(Playlists::PackageSnapshot.validity(station: playlist.station, api_version: "v2")).to be_nil
+    end
+
     it "does not enqueue playlist regen when the asset is not on air" do
       asset = create(:media_asset, :ready, :content_validated, :with_png_file)
       rotation = create(:rotation, organization: asset.organization)
