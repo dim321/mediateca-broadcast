@@ -24,7 +24,7 @@ production:
   purge_expired_playlists:
     class: Playlists::PurgeExpiredJob
     queue: default
-    schedule: at 4am every day
+    schedule: every hour
   backup_db:
     # Host job (app/jobs/database_backup_job.rb), not OpsBackups::BackupDbJob —
     # engine job classes are easy to miss with Solid Queue safe_constantize.

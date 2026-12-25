@@ -124,12 +124,12 @@ Screens of one station can sit in different groups. A station-wide timeline with
 - `"random"` — `catalog.shuffle(random: rng)`, where `rng` is `Random.new` seeded from the first eight bytes of `SHA256("v1|#{station.id}|#{for_date.iso8601}|#{rotation.id}")` (`app/domain/playlists/neutral_picker.rb:37`, `app/domain/playlists/neutral_picker.rb:59-61`). Not `srand`, not `String#hash`.
 - else (including `"sequential"`, the generator default when `pick_strategy` is blank — `app/domain/playlists/generate_for_date.rb:226`) — `catalog.rotate(offset % catalog.size)` with `offset = (for_date - Date.new(1970, 1, 1)).to_i` (`app/domain/playlists/neutral_picker.rb:39-40`). Sequential offset is days since the Unix epoch date, not `yday`.
 
-### Recurring dispatch every 15 minutes, purge at 4am
+### Recurring dispatch every 15 minutes, purge every hour
 
 `config/recurring.yml` under the `production:` key (Solid Queue recurring in this app is keyed that way; there is no `development:` block in the file):
 
 - `Playlists::DispatchHorizonJob` — `schedule: every 15 minutes` (`config/recurring.yml:20-23`). The job enqueues `GenerateStationHorizonJob` per station (`app/jobs/playlists/dispatch_horizon_job.rb:7-10`). That job generates **inline** for each horizon date (`app/jobs/playlists/generate_station_horizon_job.rb:15-17`) and, when the API is present, limits concurrency to 1 per station with discard on conflict (`app/jobs/playlists/generate_station_horizon_job.rb:7-8`).
-- `Playlists::PurgeExpiredJob` — `schedule: at 4am every day` (`config/recurring.yml:24-27`). It destroys playlists with `for_date < Time.current.to_date - 14.days` in batches of 1000 (`app/jobs/playlists/purge_expired_job.rb:8-12`). Recurring task TZ is the app `config.time_zone`; it is not the station location zone.
+- `Playlists::PurgeExpiredJob` — `schedule: every hour` (`config/recurring.yml:24-27`). It deletes `superseded` playlists whose `generated_at` is older than 6 hours (play events still accept superseded for 2 hours) and playlists with `for_date < Time.current.to_date - 14.days`, in batches of 20 playlist ids via `delete_all` so PostgreSQL cascades items and item screens (`app/jobs/playlists/purge_expired_job.rb`). Recurring task TZ is the app `config.time_zone`; it is not the station location zone.
 
 Force regen from admin is `Playlists::EnqueueRegen.from_station` (`app/controllers/admin/stations_controller.rb:17-20`), not an inline generate in the request.
 

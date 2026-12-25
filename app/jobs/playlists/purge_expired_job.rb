@@ -4,11 +4,38 @@ module Playlists
   class PurgeExpiredJob < ApplicationJob
     queue_as :default
 
+    BATCH_SIZE = 20
+    DATE_RETENTION = 14.days
+    # Longer than ResolvePlayEvent::SUPERSEDED_WINDOW so a late play event still
+    # finds the version the station was playing.
+    SUPERSEDED_RETENTION = 6.hours
+
     def perform
-      cutoff = Time.current.to_date - 14.days
+      purge_stale_superseded
+      purge_expired_dates
+    end
+
+    private
+
+    def purge_stale_superseded
+      cutoff = SUPERSEDED_RETENTION.ago
+      purge_in_batches(
+        Playlist.superseded.where("generated_at IS NULL OR generated_at < ?", cutoff)
+      )
+    end
+
+    def purge_expired_dates
+      cutoff = Time.current.to_date - DATE_RETENTION
+      purge_in_batches(Playlist.where(for_date: ...cutoff))
+    end
+
+    def purge_in_batches(scope)
       loop do
-        deleted = Playlist.where("for_date < ?", cutoff).order(:id).limit(1000).destroy_all
-        break if deleted.empty?
+        ids = scope.order(:id).limit(BATCH_SIZE).pluck(:id)
+        break if ids.empty?
+
+        # Items and item screens go with ON DELETE CASCADE; skip AR destroy.
+        Playlist.where(id: ids).delete_all
       end
     end
   end

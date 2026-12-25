@@ -3,6 +3,7 @@
 module Playlists
   class ResolvePlayEvent < BaseService
     Result = Data.define(:organization, :media_asset)
+    SUPERSEDED_WINDOW = 2.hours
 
     def initialize(station:, screen:, media_asset_id:, now: Time.current)
       @station = station
@@ -38,7 +39,7 @@ module Playlists
           "playlists.status = ? OR (playlists.status = ? AND playlists.generated_at >= ?)",
           Playlist.statuses.fetch("current"),
           Playlist.statuses.fetch("superseded"),
-          2.hours.ago
+          SUPERSEDED_WINDOW.ago
         )
         .order(Arel.sql("CASE WHEN playlists.status = 'current' THEN 0 ELSE 1 END"), "playlists.generated_at DESC")
         .first
