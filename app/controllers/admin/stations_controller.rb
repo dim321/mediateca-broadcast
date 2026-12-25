@@ -2,8 +2,6 @@
 
 module Admin
   class StationsController < Admin::BaseController
-    PLAYLIST_NEAR_NOW_WINDOW = 30.minutes
-
     def index
       @q = Station.ransack(ransack_params)
       @q.sorts = "name asc" if @q.sorts.empty?
@@ -14,10 +12,6 @@ module Admin
       @station = Station.includes(:location, screens: :broadcast_portrait).find(params[:id])
       @screens = @station.screens.sort_by { |screen| [ screen.name.downcase, screen.id ] }
       @playlist_date = playlist_date_for(@station)
-      @show_full_playlist = ActiveModel::Type::Boolean.new.cast(params[:full_playlist])
-      @playlist = @station.playlists.current.find_by(for_date: @playlist_date)
-      @playlist_items = playlist_items_for_display(@playlist)
-      @playlist_has_items = @playlist&.items&.exists? || false
       @telemetry = @station.telemetry_snapshot
       @screen_telemetry = @station.screen_telemetry_snapshots.includes(:screen).order(:screen_id)
       @agent_package = Playlists::PackageFromPlaylists.call(station: @station)
@@ -129,30 +123,6 @@ module Admin
       Date.iso8601(params[:date].to_s)
     rescue Date::Error, ArgumentError
       Time.current.in_time_zone(station.location.time_zone).to_date
-    end
-
-    def playlist_items_for_display(playlist)
-      return [] unless playlist
-
-      scope = playlist.items.includes(:media_asset, :screens).order(:position)
-      return scope.to_a if @show_full_playlist
-
-      near_now_playlist_items(scope, playlist).to_a
-    end
-
-    def near_now_playlist_items(scope, playlist)
-      anchor = playlist.broadcast_day_starts_at
-      return scope.none unless anchor
-
-      now = Time.current
-      window_start_offset = ((now - PLAYLIST_NEAR_NOW_WINDOW) - anchor).to_i
-      window_end_offset = ((now + PLAYLIST_NEAR_NOW_WINDOW) - anchor).to_i
-
-      scope.where(
-        "playlist_items.offset_seconds < ? AND playlist_items.offset_seconds + playlist_items.duration_seconds > ?",
-        window_end_offset,
-        window_start_offset
-      )
     end
   end
 end
