@@ -8,8 +8,8 @@ module Agent
       new(station: playlist.station).slots_by_screen_id(playlist)
     end
 
-    def self.digests_from_stored_slots(station:)
-      new(station:).digests_from_stored_slots
+    def self.digests_from_stored_slots(station:, playlists: nil)
+      new(station:).digests_from_stored_slots(playlists)
     end
 
     def initialize(station:)
@@ -33,9 +33,9 @@ module Agent
       end
     end
 
-    def digests_from_stored_slots
+    def digests_from_stored_slots(playlists = nil)
       dates = Playlists::EnqueueRegen.horizon_dates(station)
-      playlists = station.playlists.current.where(for_date: dates).order(:for_date, :id).to_a
+      playlists ||= station.playlists.current.where(for_date: dates).order(:for_date, :id).to_a
       Result.new(
         complete: horizon_complete?(dates, playlists),
         digests_by_screen_id: stored_digests_for(playlists)

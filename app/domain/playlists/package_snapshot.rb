@@ -98,6 +98,7 @@ module Playlists
     def publish_live_snapshot
       key_before = current_validity_key
       live = build_live
+      forget_horizon!
       key_after = current_validity_key
       persist_snapshot!(live, key_after) if key_after == key_before
       Result.new(
@@ -160,7 +161,12 @@ module Playlists
     end
 
     def current_validity_key
-      JSON.generate(validity_payload)
+      @current_validity_key ||= JSON.generate(validity_payload)
+    end
+
+    def forget_horizon!
+      @current_playlists = nil
+      @current_validity_key = nil
     end
 
     def validity_payload
@@ -193,7 +199,7 @@ module Playlists
     end
 
     def current_playlists
-      station.playlists.current
+      @current_playlists ||= station.playlists.current
         .where(for_date: horizon_dates)
         .select(:id, :station_id, :for_date, :version, :fingerprint, :updated_at)
         .order(:for_date, :id)

@@ -21,7 +21,7 @@ module Agent
     attr_reader :station
 
     def timelines_for_config
-      return ScreenTimelines.digests_from_stored_slots(station:) if stored_slots_ready?
+      return ScreenTimelines.digests_from_stored_slots(station:, playlists: horizon_playlists) if stored_slots_ready?
 
       ScreenTimelines.call(station:).tap { backfill_current_slots! }
     end

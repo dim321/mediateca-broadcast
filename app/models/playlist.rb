@@ -36,6 +36,12 @@ class Playlist < ApplicationRecord
     %w[station items]
   end
 
+  def self.dirty_current!(ids)
+    current.where(id: ids).update_all(
+      [ "fingerprint = NULL, version = version + 1, updated_at = ?", Time.current ]
+    )
+  end
+
   belongs_to :station, inverse_of: :playlists
 
   has_many :items, class_name: "PlaylistItem", dependent: :destroy, inverse_of: :playlist
