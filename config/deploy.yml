@@ -136,7 +136,7 @@ accessories:
   registry:
     image: registry:3
     host: 5.189.195.97
-    port: "5555:5000"
+    port: "127.0.0.1:5555:5000"
     volumes:
       - mediateca_broadcast-registry_data:/var/lib/registry
 
