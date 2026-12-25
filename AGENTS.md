@@ -88,7 +88,7 @@ RSpec + FactoryBot. Spec path mirrors `app/` (`app/domain/airtime/cancel.rb` →
 ## Conventions
 
 - UI copy and enum labels: `config/locales/mediateca.ru.yml` / `mediateca.en.yml`
-- Recurring jobs: `config/recurring.yml` under `production:` (dispatch playlist horizon every 15 minutes UTC, purge aged playlists at 4am)
+- Recurring jobs: `config/recurring.yml` under `production:` (dispatch playlist horizon every 15 minutes UTC, purge aged playlists and stale superseded versions every hour)
 - Mutations that redirect: `status: :see_other`
 - Admin destroy with FK restrict: `destroy_with_restriction`
 - Ransack: allowlist `ransackable_attributes` / `ransackable_associations`; admin search uses `ransack_params` (hash-only)
