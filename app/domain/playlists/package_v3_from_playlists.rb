@@ -41,6 +41,23 @@ module Playlists
       new(...).call_unclipped
     end
 
+    def self.clip(entries:, catalog:, now:)
+      kept = entries.select { |entry| unfinished_entry?(entry, now) }
+      media_ids = kept.map { |entry| entry[:media_id] || entry["media_id"] }.uniq.sort
+      rows = catalog.index_by { |row| row[:id] || row["id"] }
+      { entries: kept, catalog: media_ids.map { |media_id| rows.fetch(media_id) } }
+    end
+
+    def self.unfinished_entry?(entry, now)
+      starts_at = entry[:starts_at] || entry["starts_at"]
+      return false if starts_at.blank?
+
+      duration_ms = entry[:duration_ms] || entry["duration_ms"]
+      duration_seconds = entry[:duration_seconds] || entry["duration_seconds"]
+      duration = duration_ms.to_i.positive? ? Rational(duration_ms, 1000) : duration_seconds
+      Time.iso8601(starts_at) + duration > now
+    end
+
     def initialize(station:, now: Time.current)
       @station = station
       @now = now
@@ -149,17 +166,7 @@ module Playlists
     end
 
     def unfinished?(entry)
-      starts_at = entry[:starts_at]
-      return false if starts_at.blank?
-
-      Time.iso8601(starts_at) + clip_duration(entry) > now
-    end
-
-    def clip_duration(entry)
-      duration_ms = entry[:duration_ms]
-      return Rational(duration_ms, 1000) if duration_ms.to_i.positive?
-
-      entry[:duration_seconds]
+      self.class.unfinished_entry?(entry, now)
     end
   end
 end

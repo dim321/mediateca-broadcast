@@ -14,6 +14,41 @@ module Playlists
       new(station:, api_version:).validity
     end
 
+    def self.serialized_package(station:, snapshot:, now: Time.current)
+      case snapshot.api_version
+      when "v2" then v2_package(station:, snapshot:, now:)
+      when "v3" then v3_package(station:, snapshot:, now:)
+      else
+        raise ArgumentError, "unsupported api_version: #{snapshot.api_version}"
+      end
+    end
+
+    def self.v2_package(station:, snapshot:, now:)
+      payload = snapshot.payload
+      PackageFromPlaylists::SerializedPackage.new(
+        etag: snapshot.etag,
+        generated_at: now.iso8601,
+        valid_until: (now + station.offline_cache_hours.hours).iso8601,
+        entries: payload.fetch("entries"),
+        entries_json: payload.fetch("entries_json")
+      )
+    end
+
+    def self.v3_package(station:, snapshot:, now:)
+      clipped = PackageV3FromPlaylists.clip(
+        entries: snapshot.payload.fetch("entries"),
+        catalog: snapshot.payload.fetch("catalog"),
+        now: now
+      )
+      PackageV3FromPlaylists::SerializedPackage.new(
+        etag: snapshot.etag,
+        generated_at: now.iso8601,
+        valid_until: (now + station.offline_cache_hours.hours).iso8601,
+        catalog: clipped.fetch(:catalog),
+        entries: clipped.fetch(:entries)
+      )
+    end
+
     def initialize(station:, api_version:, now: Time.current)
       @station = station
       @api_version = api_version.to_s
@@ -145,7 +180,8 @@ module Playlists
           "for_date" => date.iso8601,
           "id" => playlist.id,
           "version" => playlist.version,
-          "fingerprint" => playlist.fingerprint
+          "fingerprint" => playlist.fingerprint,
+          "updated_at" => playlist.updated_at.utc.iso8601(6)
         }
       else
         { "for_date" => date.iso8601, "missing" => true }
@@ -159,7 +195,7 @@ module Playlists
     def current_playlists
       station.playlists.current
         .where(for_date: horizon_dates)
-        .select(:id, :station_id, :for_date, :version, :fingerprint)
+        .select(:id, :station_id, :for_date, :version, :fingerprint, :updated_at)
         .order(:for_date, :id)
         .to_a
     end

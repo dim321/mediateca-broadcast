@@ -56,7 +56,8 @@ module Playlists
 
       def screen_map
         @screen_map ||= entries.each_with_index.with_object({}) do |(entry, index), map|
-          entry[:screen_ids].each { |screen_id| (map[screen_id.to_s] ||= []) << index }
+          screen_ids = entry[:screen_ids] || entry["screen_ids"]
+          screen_ids.each { |screen_id| (map[screen_id.to_s] ||= []) << index }
         end
       end
     end

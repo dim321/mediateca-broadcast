@@ -55,7 +55,9 @@ module Fleet
         .where(playlist_item_screens: { screen_id: screen.id })
         .distinct
         .pluck(:id)
-      Playlist.where(id: playlist_ids).update_all(fingerprint: nil, updated_at: Time.current)
+      Playlist.where(id: playlist_ids).update_all(
+        [ "fingerprint = NULL, version = version + 1, updated_at = ?", Time.current ]
+      )
     end
 
     def release_active_plans!

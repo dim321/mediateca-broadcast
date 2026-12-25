@@ -5,6 +5,7 @@ require "rails_helper"
 RSpec.describe "Api::Agent::V2::Packages", type: :request do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
+  include StationS3Helpers
 
   def create_day_playlist(station, screen, for_date:, asset:)
     playlist = create(
@@ -243,7 +244,7 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       expect(response.body).to eq(JSON.generate(Playlists::PackageFromPlaylists.call(station: station)))
     end
 
-    it "memoizes media URLs and skips body serialization on 304 Not Modified" do
+    it "returns 304 from a valid snapshot without signing media URLs (AE1)" do
       location = create(:location, time_zone: "UTC")
       station = create(:station, location: location, offline_cache_hours: 24)
       screen = create(:screen, station: station)
@@ -255,12 +256,7 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
       etag = response.headers["ETag"]
 
-      serialized = nil
-      allow(Playlists::PackageFromPlaylists).to receive(:call_serialized).and_wrap_original do |method, **kwargs|
-        serialized = method.call(**kwargs)
-        allow(serialized).to receive(:body).and_call_original
-        serialized
-      end
+      allow(Playlists::PackageFromPlaylists).to receive(:call_serialized).and_call_original
       allow(Agent::BroadcastMediaUrl).to receive(:call).and_call_original
 
       get "/api/agent/v2/package",
@@ -270,9 +266,160 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       expect(response).to have_http_status(:not_modified)
       expect(response.body).to be_empty
       expect(response.headers["Cache-Control"]).to eq("private, must-revalidate")
-      expect(Agent::BroadcastMediaUrl).to have_received(:call).once
-      expect(serialized).not_to have_received(:body)
+      expect(Playlists::PackageFromPlaylists).not_to have_received(:call_serialized)
+      expect(Agent::BroadcastMediaUrl).not_to have_received(:call)
     end
+
+    it "does not read snapshot payload or playlist items on a valid 304 (AE12)" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+      etag = response.headers["ETag"]
+
+      sql = sql_during do
+        get "/api/agent/v2/package",
+          headers: agent_authorization_headers(token).merge("If-None-Match" => etag),
+          as: :json
+      end
+
+      expect(response).to have_http_status(:not_modified)
+      expect(sql.grep(/playlist_items/i)).to be_empty
+      expect(sql.grep(/station_package_snapshots/i).join).not_to match(/payload/i)
+    end
+
+    it "restamps generated_at on a valid snapshot 200 without rebuilding entries" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+      first = response.parsed_body
+      allow(Playlists::PackageFromPlaylists).to receive(:call_serialized).and_call_original
+
+      travel 5.seconds
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["etag"]).to eq(first["etag"])
+      expect(response.parsed_body["entries"]).to eq(first["entries"])
+      expect(response.parsed_body["screen_map"]).to eq(first["screen_map"])
+      expect(response.parsed_body["generated_at"]).not_to eq(first["generated_at"])
+      expect(Playlists::PackageFromPlaylists).not_to have_received(:call_serialized)
+    end
+
+    it "stops returning 304 for the old etag after the signing bucket rolls (AE4)" do
+      location = create(:location, time_zone: "Asia/Krasnoyarsk")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 4), asset: asset)
+      stub_blob_service(build_station_s3_service)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+      etag = response.headers["ETag"]
+
+      travel_to(Time.utc(2026, 9, 3, 0, 0, 0))
+      get "/api/agent/v2/package",
+        headers: agent_authorization_headers(token).merge("If-None-Match" => etag),
+        as: :json
+
+      expect(response).not_to have_http_status(:not_modified)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "drops the previous location-TZ day from the package after midnight (AE5)" do
+      location = create(:location, time_zone: "Asia/Krasnoyarsk")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      today_asset = create(:media_asset, :ready, :with_png_file)
+      tomorrow_asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: today_asset)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 4), asset: tomorrow_asset)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+      expect(response.parsed_body["entries"].pluck("for_date")).to eq([ "2026-09-03", "2026-09-04" ])
+
+      travel_to(Time.find_zone!("Asia/Krasnoyarsk").local(2026, 9, 4, 0, 0, 1))
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["entries"].pluck("for_date")).not_to include("2026-09-03")
+    end
+
+    it "enqueues a missing horizon date again on a matching 304 (AE11)" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+      etag = response.headers["ETag"]
+
+      expect {
+        get "/api/agent/v2/package",
+          headers: agent_authorization_headers(token).merge("If-None-Match" => etag),
+          as: :json
+      }.to have_enqueued_job(Playlists::GenerateForDateJob).with(station.id, "2026-09-03").at_least(:once)
+
+      expect(response).to have_http_status(:not_modified)
+    end
+
+    it "returns 200 with a new etag after an on-air media destroy (AE7)" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      gone = create(:media_asset, :ready, :with_png_file)
+      kept = create(:media_asset, :ready, :with_png_file)
+      today_item = create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: gone)
+      create(
+        :playlist_item,
+        playlist: today_item.playlist,
+        media_asset: kept,
+        position: 2,
+        offset_seconds: 20,
+        duration_seconds: 10,
+        source_kind: "filler"
+      ).tap do |item|
+        item.screens = [ screen ]
+        item.save!
+      end
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: kept)
+
+      get "/api/agent/v2/package", headers: agent_authorization_headers(token), as: :json
+      previous_etag = response.headers["ETag"]
+      gone.destroy!
+
+      get "/api/agent/v2/package",
+        headers: agent_authorization_headers(token).merge("If-None-Match" => previous_etag),
+        as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["ETag"]).not_to eq(previous_etag)
+      expect(response.parsed_body["entries"].pluck("media").pluck("id")).to eq([ kept.id, kept.id ])
+    end
+  end
+
+  def sql_during
+    statements = []
+    callback = lambda { |*, payload| statements << payload[:sql] }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    statements
   end
 
   def deep_keys(value)
