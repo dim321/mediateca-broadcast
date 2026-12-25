@@ -28,8 +28,8 @@ servers:
     hosts:
       - 95.170.176.130
     options:
-      cpus: "2.5"
-      memory: 3g
+      cpus: "4"
+      memory: 6g
   job:
     hosts:
       - 95.170.176.130
@@ -37,8 +37,8 @@ servers:
     # ffmpeg на длинном ролике; иначе Kamal drain убьёт encode на deploy.
     stop_timeout: 180
     options:
-      cpus: "4"
-      memory: 6g
+      cpus: "2"
+      memory: 3g
 
 # mediamodus.ru — Rails. s3.mediamodus.ru сюда не добавлять: его принимает
 # accessory s3-proxy и уводит на RustFS, минуя приложение.
