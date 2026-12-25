@@ -991,4 +991,52 @@ RSpec.describe Playlists::GenerateForDate do
     expect(playlist.items.select(&:media_plan?)).not_to be_empty
     expect(insertions.map(&:offset_ms)).to all(be < window_end_ms)
   end
+
+  it "persists per-screen timeline slots for a generated day" do
+    station = create_playlist_station!
+    screen = create(:screen, station: station)
+    create_cyclic_portrait!(station, filler_rotation: create_clip_rotation!(organization: create(:organization, :client)))
+
+    playlist = generate!(station).playlist.reload
+    slots = playlist.timeline_slots.fetch(screen.id.to_s)
+    item = playlist.items.includes(:screens, :media_asset).order(:position).find do |candidate|
+      candidate.screens.any? { |row| row.id == screen.id } && candidate.media_asset.broadcast_delivery_attachment
+    end
+
+    expect(slots).not_to be_empty
+    expect(slots.first).to include(
+      "for_date" => PlaylistGeneration::WEDNESDAY.iso8601,
+      "offset_seconds" => item.offset_seconds,
+      "starts_at" => item.starts_at_from(playlist.broadcast_day_starts_at),
+      "duration_seconds" => item.duration_seconds,
+      "media_id" => item.media_asset_id
+    )
+    if item.millisecond_timing?
+      expect(slots.first).to include("offset_ms" => item.offset_ms, "duration_ms" => item.duration_ms)
+    end
+  end
+
+  it "persists an empty slot map on a closed weekday" do
+    station = create_playlist_station!(hours: { "mon" => [ { "start" => "09:00", "end" => "21:00" } ] })
+    create(:screen, station: station)
+    create_cyclic_portrait!(station, filler_rotation: create_clip_rotation!(organization: create(:organization, :client)))
+
+    playlist = generate!(station).playlist.reload
+
+    expect(playlist.items).to be_empty
+    expect(playlist.timeline_slots).to eq({})
+  end
+
+  it "leaves NULL timeline slots untouched when the fingerprint matches" do
+    station = create_playlist_station!
+    create(:screen, station: station)
+    create_cyclic_portrait!(station, filler_rotation: create_clip_rotation!(organization: create(:organization, :client)))
+
+    first = generate!(station).playlist
+    first.update_columns(timeline_slots: nil)
+    second = generate!(station).playlist.reload
+
+    expect(second.id).to eq(first.id)
+    expect(second.timeline_slots).to be_nil
+  end
 end
