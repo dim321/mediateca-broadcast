@@ -20,7 +20,7 @@
 
 # Хост 8 CPU / 15Gi. Web и Solid Queue — разные контейнеры на одном IP, чтобы
 # MediaTranscodeJob (ffmpeg) не делил процесс/GVL с Puma. Лимиты cgroup ниже
-# оставляют запас под postgres, vpn-*, s3-proxy, kamal-proxy и OS (~1.5 CPU / ~6Gi).
+# оставляют запас под postgres, vpn-*, s3-proxy, kamal-proxy и OS (~2 CPU / ~6Gi).
 # Destination deep-merge с deploy.yml: SOLID_QUEUE_IN_PUMA надо явно false,
 # иначе останется true с базового destination (см. allowlist в config/puma.rb).
 servers:
@@ -66,11 +66,13 @@ env:
     APP_HOST: mediamodus.ru
     APP_PROTOCOL: https
 
-    # Puma: 2 workers × 5 threads на выделенных 2.5 CPU / 3Gi.
-    WEB_CONCURRENCY: 2
+    # Puma: 4 workers × 5 threads на выделенных 4 CPU / 6Gi.
+    # Воркеры по числу CPU web; треды не поднимаем — agent config/BCrypt
+    # упираются в GVL, лишние треды ухудшают latency админки.
+    WEB_CONCURRENCY: 4
     RAILS_MAX_THREADS: 5
 
-    # Solid Queue в job-контейнере: 1 process × 2 threads на 4 CPU / 6Gi.
+    # Solid Queue в job-контейнере: 1 process × 2 threads на 2 CPU / 3Gi.
     # Один ffmpeg уже упирается в cgroup; второй thread — лёгкие джобы
     # (playlist regen, metadata) без второго параллельного encode-процесса.
     JOB_CONCURRENCY: 1
