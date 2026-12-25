@@ -27,76 +27,15 @@
           class: admin_secondary_button_class %>
   </div>
 
-  <%= form_with url: admin_station_path(@station), method: :get, class: "mb-4 flex flex-wrap items-end gap-2" do %>
+  <%= form_with url: admin_station_playlist_path(@station), method: :get,
+        html: { target: "_blank", rel: "noopener noreferrer" },
+        data: { turbo: false, testid: "station-playlist-form" },
+        class: "flex flex-wrap items-end gap-2" do %>
     <div>
       <label for="playlist_date" class="<%= admin_label_class %>"><%= t("admin.stations.playlist_date") %></label>
       <%= date_field_tag :date, @playlist_date.iso8601, id: "playlist_date", class: admin_input_class %>
     </div>
-    <%= submit_tag t("admin.crud.search_submit"), class: admin_primary_button_class, name: nil %>
-  <% end %>
-
-  <% if @playlist %>
-    <dl class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3 text-sm text-gray-900">
-      <div>
-        <dt class="text-gray-500"><%= Playlist.human_attribute_name(:version) %></dt>
-        <dd><%= @playlist.version %></dd>
-      </div>
-      <div>
-        <dt class="text-gray-500"><%= Playlist.human_attribute_name(:status) %></dt>
-        <dd><%= admin_enum_label(@playlist, :status) %></dd>
-      </div>
-      <div>
-        <dt class="text-gray-500"><%= Playlist.human_attribute_name(:for_date) %></dt>
-        <dd><%= @playlist.for_date.iso8601 %></dd>
-      </div>
-    </dl>
-  <% end %>
-
-  <% items = @playlist_items || [] %>
-  <% zone = @station.location.time_zone %>
-  <% if items.any? %>
-    <div class="relative overflow-x-auto" data-testid="station-playlist-items">
-      <table class="w-full text-sm text-left text-gray-500">
-        <thead class="text-xs text-gray-700 uppercase bg-gray-50">
-          <tr>
-            <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:position) %></th>
-            <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:starts_at) %></th>
-            <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:duration_seconds) %></th>
-            <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:media_asset) %></th>
-            <th scope="col" class="px-4 py-3"><%= PlaylistItem.human_attribute_name(:screens) %></th>
-          </tr>
-        </thead>
-        <tbody>
-          <% items.each do |item| %>
-            <% anchor = @playlist.broadcast_day_starts_at %>
-            <% starts_at = anchor && (anchor + item.offset_seconds.seconds).in_time_zone(zone) %>
-            <tr class="bg-white border-b" data-playlist-item-id="<%= item.id %>">
-              <td class="px-4 py-3"><%= item.position %></td>
-              <td class="px-4 py-3"><%= starts_at&.iso8601 || t("admin.crud.none") %></td>
-              <td class="px-4 py-3"><%= item.duration_seconds %></td>
-              <td class="px-4 py-3">
-                <%= item.media_asset_id %>
-                <%= admin_attachment_name(item.media_asset.file) %>
-              </td>
-              <td class="px-4 py-3"><%= item.screens.map(&:id).sort.join(", ") %></td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
-  <% elsif @playlist_has_items %>
-    <p class="text-sm text-gray-500"><%= t("admin.stations.playlist_near_now_empty") %></p>
-  <% else %>
-    <p class="text-sm text-gray-500"><%= t("admin.stations.closed_day") %></p>
-  <% end %>
-
-  <% if !@show_full_playlist && @playlist_has_items %>
-    <div class="mt-4">
-      <%= link_to t("admin.stations.show_full_playlist"),
-            admin_station_path(@station, date: @playlist_date.iso8601, full_playlist: 1),
-            class: admin_secondary_button_class,
-            data: { testid: "show-full-playlist" } %>
-    </div>
+    <%= submit_tag t("admin.stations.show_playlist"), class: admin_primary_button_class, name: nil %>
   <% end %>
 </div>
 

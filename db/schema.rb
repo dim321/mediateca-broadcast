@@ -231,15 +231,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_110000) do
     t.datetime "created_at", null: false
     t.integer "duration_seconds"
     t.jsonb "metadata", default: {}, null: false
-    t.string "orientation", default: "portrait", null: false
     t.bigint "organization_id", null: false
     t.string "processing_status", default: "pending", null: false
-    t.boolean "strip_audio", default: true, null: false
     t.datetime "updated_at", null: false
     t.bigint "uploaded_by_id"
     t.string "visibility", null: false
     t.bigint "content_validated_by_id"
     t.datetime "content_validated_at"
+    t.string "orientation", default: "portrait", null: false
+    t.boolean "strip_audio", default: true, null: false
     t.integer "duration_ms"
     t.index ["content_type"], name: "index_media_assets_on_content_type"
     t.index ["content_validated_by_id"], name: "index_media_assets_on_content_validated_by_id"
@@ -330,12 +330,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_110000) do
     t.bigint "media_asset_id", null: false
     t.integer "offset_seconds", null: false
     t.integer "duration_seconds", null: false
-    t.integer "duration_ms"
-    t.integer "offset_ms"
     t.string "source_kind", null: false
     t.bigint "media_plan_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "duration_ms"
+    t.integer "offset_ms"
     t.index ["media_asset_id"], name: "index_playlist_items_on_media_asset_id"
     t.index ["media_plan_id"], name: "index_playlist_items_on_media_plan_id"
     t.index ["playlist_id", "position"], name: "index_playlist_items_on_playlist_and_position", unique: true
