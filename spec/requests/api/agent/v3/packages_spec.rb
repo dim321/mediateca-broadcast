@@ -67,12 +67,8 @@ RSpec.describe "Api::Agent::V3::Packages", type: :request do
       get "/api/agent/v3/package", headers: agent_authorization_headers(token), as: :json
       etag = response.headers["ETag"]
 
-      serialized = nil
-      allow(Playlists::PackageV3FromPlaylists).to receive(:call_serialized).and_wrap_original do |method, **kwargs|
-        serialized = method.call(**kwargs)
-        allow(serialized).to receive(:body).and_call_original
-        serialized
-      end
+      allow(Playlists::PackageV3FromPlaylists).to receive(:call_serialized).and_call_original
+      allow(Playlists::PackageV3FromPlaylists).to receive(:call_unclipped).and_call_original
 
       get "/api/agent/v3/package",
         headers: agent_authorization_headers(token).merge("If-None-Match" => etag),
@@ -80,7 +76,8 @@ RSpec.describe "Api::Agent::V3::Packages", type: :request do
 
       expect(response).to have_http_status(:not_modified)
       expect(response.body).to be_empty
-      expect(serialized).not_to have_received(:body)
+      expect(Playlists::PackageV3FromPlaylists).not_to have_received(:call_serialized)
+      expect(Playlists::PackageV3FromPlaylists).not_to have_received(:call_unclipped)
     end
 
     it "returns 304 when a clip ended and the compact horizon is unchanged" do
@@ -103,6 +100,29 @@ RSpec.describe "Api::Agent::V3::Packages", type: :request do
 
       expect(response).to have_http_status(:not_modified)
       expect(response.headers["ETag"]).to eq(etag)
+    end
+
+    it "returns clipped entries with the same etag after a clip ends (AE3)" do
+      location = create(:location, time_zone: "UTC")
+      station = create(:station, location: location, offline_cache_hours: 24)
+      screen = create(:screen, station: station)
+      token = station.assign_agent_token!
+      asset = create(:media_asset, :ready, :with_png_file)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 2), asset: asset, duration_seconds: 10)
+      create_day_playlist(station, screen, for_date: Date.new(2026, 9, 3), asset: asset)
+
+      get "/api/agent/v3/package", headers: agent_authorization_headers(token), as: :json
+      etag = response.headers["ETag"]
+      allow(Playlists::PackageV3FromPlaylists).to receive(:call_unclipped).and_call_original
+
+      travel_to(Time.utc(2026, 9, 2, 2, 0, 11))
+      get "/api/agent/v3/package", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["ETag"]).to eq(etag)
+      expect(response.parsed_body["entries"].pluck("for_date")).to eq([ "2026-09-03" ])
+      expect(response.parsed_body["catalog"].pluck("id")).to eq([ asset.id ])
+      expect(Playlists::PackageV3FromPlaylists).not_to have_received(:call_unclipped)
     end
 
     it "returns empty catalog and entries and enqueues generate when no current playlist exists" do
@@ -130,7 +150,7 @@ RSpec.describe "Api::Agent::V3::Packages", type: :request do
 
       expect {
         get "/api/agent/v3/package", headers: agent_authorization_headers(token), as: :json
-      }.to have_enqueued_job(Playlists::GenerateForDateJob).with(station.id, "2026-09-03")
+      }.to have_enqueued_job(Playlists::GenerateForDateJob).with(station.id, "2026-09-03").at_least(:once)
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body["entries"].pluck("media_id")).to eq([ asset.id ])

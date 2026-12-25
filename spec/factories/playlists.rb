@@ -11,6 +11,7 @@
 #  for_date                :date             not null
 #  generated_at            :datetime
 #  status                  :string           default("current"), not null
+#  timeline_slots          :jsonb
 #  version                 :integer          default(1), not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null

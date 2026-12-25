@@ -218,7 +218,7 @@ class MediaAsset < ApplicationRecord
     @playlist_regen_rotation_ids = rotation_items.distinct.pluck(:rotation_id)
     playlist_ids = Playlist.joins(:items).where(playlist_items: { media_asset_id: id }).distinct.pluck(:id)
     @playlist_regen_station_ids = Playlist.where(id: playlist_ids).distinct.pluck(:station_id)
-    Playlist.where(id: playlist_ids).current.update_all(fingerprint: nil)
+    Playlist.dirty_current!(playlist_ids)
   end
 
   def enqueue_playlist_regen_after_destroy

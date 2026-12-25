@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -356,6 +356,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_110000) do
     t.string "fingerprint"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "timeline_slots"
     t.index ["station_id", "for_date"], name: "index_playlists_on_station_id_and_for_date"
     t.index ["station_id", "for_date"], name: "index_playlists_unique_current_per_station_date", unique: true, where: "((status)::text = 'current'::text)"
     t.index ["station_id"], name: "index_playlists_on_station_id"
@@ -465,6 +466,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_110000) do
     t.index ["organization_id"], name: "index_service_themes_on_organization_id"
     t.index ["welcome_rotation_id"], name: "index_service_themes_on_welcome_rotation_id"
     t.check_constraint "medium::text = ANY (ARRAY['video'::character varying::text, 'audio'::character varying::text])", name: "service_themes_medium_video_or_audio"
+  end
+
+  create_table "station_package_snapshots", force: :cascade do |t|
+    t.bigint "station_id", null: false
+    t.string "api_version", null: false
+    t.text "validity_key", null: false
+    t.string "etag", limit: 64, null: false
+    t.jsonb "payload", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["station_id", "api_version"], name: "index_station_package_snapshots_on_station_id_and_api_version", unique: true
+    t.index ["station_id"], name: "index_station_package_snapshots_on_station_id"
+    t.check_constraint "api_version::text = ANY (ARRAY['v2'::character varying, 'v3'::character varying]::text[])", name: "station_package_snapshots_api_version_allowed"
+    t.check_constraint "etag::text ~ '^[0-9a-f]{64}$'::text", name: "station_package_snapshots_etag_sha256"
   end
 
   create_table "station_stream_channels", force: :cascade do |t|
@@ -604,6 +619,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_110000) do
   add_foreign_key "service_themes", "rotations", column: "header_start_rotation_id", on_delete: :restrict
   add_foreign_key "service_themes", "rotations", column: "neutral_rotation_id", on_delete: :restrict
   add_foreign_key "service_themes", "rotations", column: "welcome_rotation_id", on_delete: :restrict
+  add_foreign_key "station_package_snapshots", "stations", on_delete: :cascade
   add_foreign_key "station_stream_channels", "stations", on_delete: :cascade
   add_foreign_key "station_telemetry_snapshots", "stations"
   add_foreign_key "station_tv_monitors", "stations"

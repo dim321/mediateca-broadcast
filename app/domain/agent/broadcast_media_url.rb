@@ -17,6 +17,10 @@ module Agent
     STABILITY_BUCKET = 24.hours
     MAX_EXPIRES_IN = 7.days
 
+    def self.signing_bucket(now = Time.current)
+      Time.zone.at((now.to_i / STABILITY_BUCKET.to_i) * STABILITY_BUCKET.to_i).utc
+    end
+
     def initialize(attachment, station:)
       @attachment = attachment
       @station = station
@@ -52,8 +56,7 @@ module Agent
     end
 
     def signing_anchor
-      bucket = STABILITY_BUCKET.to_i
-      Time.zone.at((Time.current.to_i / bucket) * bucket).utc
+      self.class.signing_bucket
     end
 
     def proxy_path

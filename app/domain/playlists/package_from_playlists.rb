@@ -15,7 +15,7 @@ module Playlists
     end
 
     class SerializedPackage
-      attr_reader :etag
+      attr_reader :etag, :entries_json
 
       def initialize(etag:, generated_at:, valid_until:, entries:, entries_json:)
         @etag = etag
@@ -52,11 +52,12 @@ module Playlists
 
       private
 
-      attr_reader :generated_at, :valid_until, :entries, :entries_json
+      attr_reader :generated_at, :valid_until, :entries
 
       def screen_map
         @screen_map ||= entries.each_with_index.with_object({}) do |(entry, index), map|
-          entry[:screen_ids].each { |screen_id| (map[screen_id.to_s] ||= []) << index }
+          screen_ids = entry[:screen_ids] || entry["screen_ids"]
+          screen_ids.each { |screen_id| (map[screen_id.to_s] ||= []) << index }
         end
       end
     end

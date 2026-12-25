@@ -45,7 +45,17 @@ module Fleet
     end
 
     def detach_playlist_links!
+      dirty_current_playlists!
       PlaylistItemScreen.where(screen_id: screen.id).delete_all
+    end
+
+    def dirty_current_playlists!
+      playlist_ids = Playlist.current
+        .joins(items: :playlist_item_screens)
+        .where(playlist_item_screens: { screen_id: screen.id })
+        .distinct
+        .pluck(:id)
+      Playlist.dirty_current!(playlist_ids)
     end
 
     def release_active_plans!

@@ -11,6 +11,7 @@
 #  for_date                :date             not null
 #  generated_at            :datetime
 #  status                  :string           default("current"), not null
+#  timeline_slots          :jsonb
 #  version                 :integer          default(1), not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
@@ -28,11 +29,17 @@
 #
 class Playlist < ApplicationRecord
   def self.ransackable_attributes(_auth_object = nil)
-    %w[id for_date version status generated_at etag broadcast_day_starts_at fingerprint created_at updated_at station_id]
+    %w[id for_date version status generated_at etag broadcast_day_starts_at fingerprint timeline_slots created_at updated_at station_id]
   end
 
   def self.ransackable_associations(_auth_object = nil)
     %w[station items]
+  end
+
+  def self.dirty_current!(ids)
+    current.where(id: ids).update_all(
+      [ "fingerprint = NULL, version = version + 1, updated_at = ?", Time.current ]
+    )
   end
 
   belongs_to :station, inverse_of: :playlists

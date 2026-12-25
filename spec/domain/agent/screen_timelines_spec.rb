@@ -80,6 +80,37 @@ RSpec.describe Agent::ScreenTimelines do
     expect(result.digests_by_screen_id[screen.id]).to eq(Digest::SHA256.hexdigest(JSON.generate(slots)))
   end
 
+  it "omits items without a delivery attachment from the stored slot map" do
+    station = wiring_station
+    screen = wired_screen(station, ip: "192.168.33.182")
+    png = create(:media_asset, :ready, :with_png_file)
+    video = create(:media_asset, :ready, :with_mp4_file)
+    playlist = horizon_playlist(station, HORIZON_DAY)
+    add_slot(playlist, screen, asset: png)
+    add_slot(playlist, screen, asset: video, offset_seconds: 30)
+    video.broadcast_file.purge
+
+    slots = described_class.slots_by_screen_id(playlist.reload)
+
+    expect(slots.fetch(screen.id.to_s).map { |slot| slot[:media_id] || slot["media_id"] }).to eq([ png.id ])
+  end
+
+  it "stitches stored horizon slots into the same digest as a live walk" do
+    station = wiring_station
+    screen = wired_screen(station, ip: "192.168.33.182")
+    asset = create(:media_asset, :ready, :with_png_file)
+    playlists = cover_horizon_with_slot(station, screen, asset:)
+    playlists.each do |playlist|
+      playlist.update!(timeline_slots: described_class.slots_by_screen_id(playlist))
+    end
+
+    live = described_class.call(station:)
+    stored = described_class.digests_from_stored_slots(station:)
+
+    expect(stored.complete).to be(true)
+    expect(stored.digests_by_screen_id).to eq(live.digests_by_screen_id)
+  end
+
   it "uses a null starts_at when the playlist has no broadcast-day anchor" do
     station = wiring_station
     screen = wired_screen(station, ip: "192.168.33.182")

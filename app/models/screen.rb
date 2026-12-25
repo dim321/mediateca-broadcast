@@ -85,6 +85,9 @@ class Screen < ApplicationRecord
   before_validation :assign_default_name, on: :create
   before_validation :clear_operator_owner
   before_validation :normalize_blank_device_kind
+  # prepend: dependent: :destroy runs before a default before_destroy, when
+  # playlist_item_screens for this screen are already gone.
+  before_destroy :dirty_current_playlists_for_package_snapshot, prepend: true
   before_destroy :prevent_destroying_sole_audio_screen
 
   def location_id
@@ -155,6 +158,15 @@ class Screen < ApplicationRecord
 
     errors.add(:base, :audio_pseudo_screen_required)
     throw :abort
+  end
+
+  def dirty_current_playlists_for_package_snapshot
+    playlist_ids = Playlist.current
+      .joins(items: :playlist_item_screens)
+      .where(playlist_item_screens: { screen_id: id })
+      .distinct
+      .pluck(:id)
+    Playlist.dirty_current!(playlist_ids)
   end
 
   def template_must_be_a_template

@@ -4,20 +4,10 @@ module Api
   module Agent
     module V2
       class PackagesController < Api::Agent::V1::BaseController
+        include CachedAgentPackage
+
         def show
-          package = ::Playlists::PackageFromPlaylists.call_serialized(station: current_station)
-          if stale?(etag: package.etag, template: false)
-            set_package_cache_control
-            render json: package.body
-          else
-            set_package_cache_control
-          end
-        end
-
-        private
-
-        def set_package_cache_control
-          response.set_header("Cache-Control", "private, must-revalidate")
+          render_cached_package("v2")
         end
       end
     end

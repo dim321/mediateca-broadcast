@@ -71,7 +71,8 @@ module Playlists
         etag: Digest::SHA256.hexdigest(JSON.generate(etag_payload(positioned)))
       )
       insert_items!(playlist, positioned)
-      playlist.items.includes(:screens, :media_asset).load
+      playlist.items.includes(:screens, media_asset: [ { file_attachment: :blob }, { broadcast_file_attachment: :blob } ]).load
+      playlist.update!(timeline_slots: Agent::ScreenTimelines.slots_by_screen_id(playlist))
       playlist
     end
 

@@ -37,6 +37,27 @@ module Playlists
       new(...).call_serialized
     end
 
+    def self.call_unclipped(...)
+      new(...).call_unclipped
+    end
+
+    def self.clip(entries:, catalog:, now:)
+      kept = entries.select { |entry| unfinished_entry?(entry, now) }
+      media_ids = kept.map { |entry| entry[:media_id] || entry["media_id"] }.uniq.sort
+      rows = catalog.index_by { |row| row[:id] || row["id"] }
+      { entries: kept, catalog: media_ids.map { |media_id| rows.fetch(media_id) } }
+    end
+
+    def self.unfinished_entry?(entry, now)
+      starts_at = entry[:starts_at] || entry["starts_at"]
+      return false if starts_at.blank?
+
+      duration_ms = entry[:duration_ms] || entry["duration_ms"]
+      duration_seconds = entry[:duration_seconds] || entry["duration_seconds"]
+      duration = duration_ms.to_i.positive? ? Rational(duration_ms, 1000) : duration_seconds
+      Time.iso8601(starts_at) + duration > now
+    end
+
     def initialize(station:, now: Time.current)
       @station = station
       @now = now
@@ -46,23 +67,22 @@ module Playlists
       call_serialized.to_h
     end
 
+    def call_unclipped
+      unclipped = unclipped_projection
+      {
+        etag: unclipped.fetch(:etag),
+        catalog: unclipped.fetch(:catalog),
+        entries: unclipped.fetch(:entries)
+      }
+    end
+
     def call_serialized
-      @catalog_rows = {}
-
-      dates = EnqueueRegen.horizon_dates(station)
-      playlists = load_playlists(dates)
-      missing = dates - playlists.map(&:for_date)
-      EnqueueRegen.call(station_ids: [ station.id ], dates: missing) if missing.any?
-
-      unclipped_entries = playlists.flat_map { |playlist| entries_for(playlist) }
-      unclipped_catalog = catalog_for(unclipped_entries)
-      etag = Digest::SHA256.hexdigest(JSON.generate(catalog: unclipped_catalog, entries: unclipped_entries))
-
-      entries = unclipped_entries.select { |entry| unfinished?(entry) }
+      unclipped = unclipped_projection
+      entries = unclipped.fetch(:entries).select { |entry| unfinished?(entry) }
       catalog = catalog_for(entries)
 
       SerializedPackage.new(
-        etag: etag,
+        etag: unclipped.fetch(:etag),
         generated_at: now.iso8601,
         valid_until: (now + station.offline_cache_hours.hours).iso8601,
         catalog: catalog,
@@ -73,6 +93,23 @@ module Playlists
     private
 
     attr_reader :station, :now
+
+    def unclipped_projection
+      @catalog_rows = {}
+
+      dates = EnqueueRegen.horizon_dates(station)
+      playlists = load_playlists(dates)
+      missing = dates - playlists.map(&:for_date)
+      EnqueueRegen.call(station_ids: [ station.id ], dates: missing) if missing.any?
+
+      entries = playlists.flat_map { |playlist| entries_for(playlist) }
+      catalog = catalog_for(entries)
+      {
+        etag: Digest::SHA256.hexdigest(JSON.generate(catalog: catalog, entries: entries)),
+        catalog: catalog,
+        entries: entries
+      }
+    end
 
     def load_playlists(dates)
       station.playlists.current.where(for_date: dates)
@@ -129,17 +166,7 @@ module Playlists
     end
 
     def unfinished?(entry)
-      starts_at = entry[:starts_at]
-      return false if starts_at.blank?
-
-      Time.iso8601(starts_at) + clip_duration(entry) > now
-    end
-
-    def clip_duration(entry)
-      duration_ms = entry[:duration_ms]
-      return Rational(duration_ms, 1000) if duration_ms.to_i.positive?
-
-      entry[:duration_seconds]
+      self.class.unfinished_entry?(entry, now)
     end
   end
 end
