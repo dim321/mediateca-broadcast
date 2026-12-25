@@ -1,7 +1,7 @@
 ---
 title: Playlist as Airtime Projection
 date: 2026-09-02
-last_updated: 2026-12-24
+last_updated: 2026-12-25
 category: architecture-patterns
 module: playlists
 problem_type: architecture_pattern
@@ -50,7 +50,7 @@ The shipped split is five parts (portrait, playlist, generator, regen, agent wit
 
 4. **Regen** — `Playlists::EnqueueRegen` is called **after** occupy / cancel / reschedule / replace-clip succeed. It is not invoked inside the occupy transaction and is not an ActiveRecord callback. Cancel uses `update_columns`, so an `after_commit` on MediaPlan would miss it.
 
-5. **Agent** — three URLs, three builders. `GET /api/agent/v1/package` still builds overlapping MediaPlan JSON via `Agent::PackageBuilder` (`app/controllers/api/agent/v1/packages_controller.rb:8`). `GET /api/agent/v2/package` stays frozen: it stitches current playlists via `Playlists::PackageFromPlaylists` with nested `media` and `screen_map` (`app/controllers/api/agent/v2/packages_controller.rb:8`). `GET /api/agent/v3/package` is the compact catalog: `Playlists::PackageV3FromPlaylists` lists media once, points entries at `media_id`, and clips finished positions from the body while hashing the unclipped compact projection. A miss returns empty entries (v3 also empty catalog) and enqueues generate; it never inlines `GenerateForDate` and never falls back to another version body.
+5. **Agent** — three URLs, three builders. `GET /api/agent/v1/package` still builds overlapping MediaPlan JSON via `Agent::PackageBuilder` (`app/controllers/api/agent/v1/packages_controller.rb:8`). `GET /api/agent/v2/package` stays frozen: JSON and ETag are still the nested `media` + `screen_map` stitch from `Playlists::PackageFromPlaylists`. `GET /api/agent/v3/package` is the compact catalog: `Playlists::PackageV3FromPlaylists` lists media once, points entries at `media_id`, and clips finished positions from the body while hashing the unclipped compact projection. A miss returns empty entries (v3 also empty catalog) and enqueues generate; it never inlines `GenerateForDate` and never falls back to another version body. After the first live build, v2/v3 GETs read `Playlists::PackageSnapshot` (`station_package_snapshots`) instead of walking horizon items on every poll.
 
 Historical product name “Playlist” in MVP1 is today’s **Rotation**. The 2026-08-01 hub plan recorded the rename (`docs/plans/2026-08-01-001-feat-broadcast-hub-mvp1-plan.md:46`, KTD5 at line 216). The `Playlist` model in this tree is the daily projection (`app/models/playlist.rb:29`), not a loop of clips. `Rotation` remains the catalog (`app/models/rotation.rb`). Do not confuse the two.
 
@@ -92,9 +92,17 @@ Other hooks (`from_station`, `from_location`, `from_screen`, `from_rotation`) ex
 
 v1 `Agent::PackageBuilder` is unchanged overlapping-plan JSON: active MediaPlans whose windows overlap `[now, horizon]`, nested rotation items. `screen_map` maps screen id to `media_plan_id` values (`app/domain/agent/package_builder.rb:10-16`, `app/domain/agent/package_builder.rb:106-110`). v2 `screen_map` maps screen id to entry indexes (`app/domain/playlists/package_from_playlists.rb:78-81`). `Api::Agent::V1::PackagesController#show` always `render json: package` after setting ETag; it does not call `stale?` (`app/controllers/api/agent/v1/packages_controller.rb:7-12`). Do not put `schema_version` on `/v1/package`. Do not generate playlists inside the agent GET.
 
-v2 `Api::Agent::V2::PackagesController#show` calls `PackageFromPlaylists`, then `stale?(etag: package[:etag], template: false)` (`app/controllers/api/agent/v2/packages_controller.rb:8-9`). Fresh body: 200 JSON. Matching `If-None-Match`: 304 (Rails `stale?` false branch, `app/controllers/api/agent/v2/packages_controller.rb:12-14`). Cache-Control is `private, must-revalidate` (`app/controllers/api/agent/v2/packages_controller.rb:19-21`). v2 keys, nested `media`, `screen_map`, and the entries-JSON ETag stay unchanged.
+v2 `Api::Agent::V2::PackagesController#show` checks `Playlists::PackageSnapshot.validity` first (`app/controllers/api/agent/v2/packages_controller.rb:14-18`). A matching `If-None-Match` against the stored ETag is 304 without loading snapshot payload or horizon `playlist_items`. A valid 200 restamps `generated_at` / `valid_until` and reuses the stored `entries` bytes. Cache-Control stays `private, must-revalidate`. v2 keys, nested `media`, `screen_map`, and the entries-JSON ETag stay unchanged.
 
-v3 `Playlists::PackageV3FromPlaylists` loads the same horizon and enqueues the same missing dates. Catalog is unique media `{id, url, mime_type}` sorted by id. Entries carry `media_id` and no nested `media`. The 200 body keeps a position only while its end is strictly later than request `now`. ETag hashes the unclipped compact `{catalog, entries}` JSON, so a clip ending does not move 304. Contract: `specs/002-monitors-broadcast-tz/contracts/agent-api-v3.md`.
+v3 `Playlists::PackageV3FromPlaylists` still defines the live unclipped catalog and the clip rule. The controller uses the same snapshot path (`app/controllers/api/agent/v3/packages_controller.rb`). Catalog is unique media `{id, url, mime_type}` sorted by id. Entries carry `media_id` and no nested `media`. The 200 body keeps a position only while its end is strictly later than request `now`. ETag hashes the unclipped compact `{catalog, entries}` JSON, so a clip ending does not move 304. Contract: `specs/002-monitors-broadcast-tz/contracts/agent-api-v3.md`. Admin package JSON reads the same snapshot (`app/controllers/admin/station_packages_controller.rb`).
+
+### Package snapshots and config slots
+
+`Playlists::PackageSnapshot` stores one unclipped row per `(station_id, api_version)` in primary PostgreSQL. The validity key is not `playlists.etag`. Each GET recomputes horizon dates, current playlist `id` / `version` / `fingerprint` / `updated_at` or a missing marker, `offline_cache_hours`, location `time_zone`, and the 24h UTC signing bucket from `Agent::BroadcastMediaUrl`. A miss takes session advisory lock `874_203` (distinct from ScreenLock `874_201` and StationDateLock `874_202`), rebuilds through the existing live builder, and publishes only if the key did not change during the build. `GenerateForDate` persist writes per-screen `timeline_slots` and must not write snapshots. After persist, `GenerateForDateJob` may warm the snapshot through the same miss path.
+
+`fingerprint: nil` or a bumped current `version` means the projection already changed before regen. `MediaAsset` destroy deletes that asset’s items and dirties current rows; `Fleet::DestroyScreen` detaches `playlist_item_screens` and dirties the same way. Until regen persists a new current row, the next package GET rebuilds live so the body matches remaining items and screens.
+
+`GET /api/agent/v1/config` keeps the same JSON. When every current horizon playlist has stored slots and a non-nil fingerprint, `Agent::ConfigBuilder` stitches those slots and hashes wired screens without loading `playlist_items`. `NULL` slots or a dirty fingerprint fall back to live `Agent::ScreenTimelines` and backfill only current rows. Config still does not enqueue regen. The outer `station.with_lock` is gone; `StreamChannels::Reconcile` keeps its own lock. `GET /api/agent/v1/package` stays on `Agent::PackageBuilder`.
 
 ### Play events: playlist path if current exists in the horizon, else legacy
 
@@ -150,7 +158,7 @@ Apply this guidance when:
 - Designing PlayLog attribution or future certificates for filler vs commercial — go through `ResolvePlayEvent`, not raw playlist rows as occupancy.
 - Moving portrait storage — portraits attach to **screens** (templates have `screen_id` nil). Copy templates on screen create/update, not station create.
 - Choosing a time zone for `for_date`, insertions, operating hours, or regen horizon — use `locations.time_zone`.
-- Introducing another advisory lock — pick a new namespace, do not reuse `874_201` or `874_202`.
+- Introducing another advisory lock — pick a new namespace, do not reuse `874_201`, `874_202`, or `874_203`.
 - Editing filler pick strategy, `neutral_min_seconds`, or any code that calls `Kernel.srand` near playlist generation.
 
 ## Examples
@@ -169,7 +177,7 @@ Apply this guidance when:
 
 **v2 miss vs generate.** No current playlist: PackageFromPlaylists returns `entries: []` and does not call `GenerateForDate` (`spec/domain/playlists/package_from_playlists_spec.rb:61-69`). It enqueues only missing horizon dates (`spec/domain/playlists/package_from_playlists_spec.rb:72-78`). Request spec AE10: HTTP 200, empty entries, job enqueued (`spec/requests/api/agent/v2/packages_spec.rb:74-85`). Same token on v1 still returns overlapping plans (`spec/requests/api/agent/v2/packages_spec.rb:67-71`).
 
-**AE11 304.** First GET v2 is 200 with an ETag. Repeat with `If-None-Match` equal to that ETag is 304 (`spec/requests/api/agent/v2/packages_spec.rb:102-120`), which is `stale?` returning false (`app/controllers/api/agent/v2/packages_controller.rb:9-14`). After the current playlist is superseded and a new current row is created, the same If-None-Match yields 200 and a new ETag (`spec/requests/api/agent/v2/packages_spec.rb:123-148`). v1’s controller never calls `stale?`.
+**AE11 304.** First GET v2 is 200 with an ETag and writes a snapshot. Repeat with `If-None-Match` equal to that ETag is 304 from `PackageSnapshot.validity`, without signing media URLs or reading snapshot payload (`spec/requests/api/agent/v2/packages_spec.rb`). After the current playlist is superseded and a new current row is created, the same If-None-Match yields 200 and a new ETag. A dirty current row after media or screen destroy also misses the snapshot. v1’s controller never calls `stale?`.
 
 **Play event split.** Current playlist in horizon + filler item → operator organization (`spec/domain/playlists/resolve_play_event_spec.rb:40-49`). Active commercial item → plan organization (`spec/domain/playlists/resolve_play_event_spec.rb:52-62`). Cancelled plan on a playlist item → operator (`spec/domain/playlists/resolve_play_event_spec.rb:65-76`). Asset not on that screen’s `playlist_item_screens` → nil, no legacy fallback (`spec/domain/playlists/resolve_play_event_spec.rb:79-86`). No current playlist in the horizon → overlapping MediaPlan match (`spec/domain/playlists/resolve_play_event_spec.rb:89-109`).
 
@@ -188,7 +196,7 @@ Apply this guidance when:
 - Vocabulary: `CONCEPTS.md` (Broadcast portrait, Playlist, Rotation, Location time zone, Service theme, Screen operating hours)
 - Service themes: `docs/solutions/architecture-patterns/operator-service-theme-on-screen.md`
 - Occupy / cancel / reschedule: `app/domain/airtime/occupy_with_plan.rb`, `app/domain/airtime/cancel.rb`, `app/domain/airtime/reschedule.rb`
-- Locks: `app/domain/playlists/station_date_lock.rb` (`874_202`), `app/domain/airtime/screen_lock.rb` (`874_201`)
+- Locks: `app/domain/playlists/station_date_lock.rb` (`874_202`), `app/domain/airtime/screen_lock.rb` (`874_201`), `app/domain/playlists/package_snapshot.rb` (`874_203`)
 - Generator / regen / picker: `app/domain/playlists/generate_for_date.rb`, `app/domain/playlists/enqueue_regen.rb`, `app/domain/playlists/neutral_picker.rb`
-- Agent: `app/domain/playlists/package_from_playlists.rb`, `app/domain/playlists/package_v3_from_playlists.rb`, `app/domain/agent/package_builder.rb`, `app/controllers/api/agent/v2/packages_controller.rb`, `app/controllers/api/agent/v3/packages_controller.rb`
+- Agent: `app/domain/playlists/package_from_playlists.rb`, `app/domain/playlists/package_v3_from_playlists.rb`, `app/domain/playlists/package_snapshot.rb`, `app/domain/agent/package_builder.rb`, `app/domain/agent/config_builder.rb`, `app/controllers/api/agent/v2/packages_controller.rb`, `app/controllers/api/agent/v3/packages_controller.rb`
 - Play events: `app/domain/playlists/resolve_play_event.rb`
