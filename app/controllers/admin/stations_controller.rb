@@ -14,8 +14,7 @@ module Admin
       @playlist_date = playlist_date_for(@station)
       @telemetry = @station.telemetry_snapshot
       @screen_telemetry = @station.screen_telemetry_snapshots.includes(:screen).order(:screen_id)
-      @agent_package = Playlists::PackageFromPlaylists.call(station: @station)
-      @agent_package_v3 = Playlists::PackageV3FromPlaylists.call(station: @station)
+      enqueue_missing_horizon_playlists(@station)
       @agent_config = Agent::ConfigBuilder.call(station: @station)
     end
 
@@ -123,6 +122,14 @@ module Admin
       Date.iso8601(params[:date].to_s)
     rescue Date::Error, ArgumentError
       Time.current.in_time_zone(station.location.time_zone).to_date
+    end
+
+    def enqueue_missing_horizon_playlists(station)
+      dates = Playlists::EnqueueRegen.horizon_dates(station)
+      missing = dates - station.playlists.current.where(for_date: dates).pluck(:for_date)
+      return if missing.empty?
+
+      Playlists::EnqueueRegen.call(station_ids: [ station.id ], dates: missing)
     end
   end
 end
