@@ -26,14 +26,14 @@ RSpec.describe "mediamodus Solid Queue job role" do # rubocop:disable RSpec/Desc
 
   it "keeps web and job on the same mediamodus host with cgroup caps" do
     expect(web.fetch("hosts")).to eq([ "95.170.176.130" ])
-    expect(web.dig("options", "cpus")).to eq("2.5")
-    expect(web.dig("options", "memory")).to eq("3g")
-    expect(job.dig("options", "cpus")).to eq("4")
-    expect(job.dig("options", "memory")).to eq("6g")
+    expect(web.dig("options", "cpus")).to eq("4")
+    expect(web.dig("options", "memory")).to eq("6g")
+    expect(job.dig("options", "cpus")).to eq("2")
+    expect(job.dig("options", "memory")).to eq("3g")
   end
 
   it "sizes Puma and Solid Queue for the 8 CPU / 15Gi host" do
-    expect(clear_env.fetch("WEB_CONCURRENCY")).to eq(2)
+    expect(clear_env.fetch("WEB_CONCURRENCY")).to eq(4)
     expect(clear_env.fetch("RAILS_MAX_THREADS")).to eq(5)
     expect(clear_env.fetch("JOB_CONCURRENCY")).to eq(1)
     expect(clear_env.fetch("SOLID_QUEUE_THREADS")).to eq(2)
