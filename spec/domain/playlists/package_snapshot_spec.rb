@@ -249,6 +249,35 @@ RSpec.describe Playlists::PackageSnapshot do
     expect(snapshot.payload.fetch("entries").first.fetch("screen_ids")).to eq([ first.id ])
   end
 
+  it "refuses a cached snapshot when a current playlist is dirtied after the horizon read" do
+    station, screen = station_with_screen
+    today = create_day_playlist(
+      station,
+      screen,
+      for_date: Date.new(2026, 9, 2),
+      asset: create(:media_asset, :ready, :with_png_file)
+    )
+    create_day_playlist(
+      station,
+      screen,
+      for_date: Date.new(2026, 9, 3),
+      asset: create(:media_asset, :ready, :with_png_file)
+    )
+    described_class.call(station: station, api_version: "v2")
+
+    horizon_loaded = false
+    allow_any_instance_of(described_class).to receive(:current_playlists).and_wrap_original do |method|
+      playlists = method.call
+      unless horizon_loaded
+        horizon_loaded = true
+        Playlist.dirty_current!([ today.id ])
+      end
+      playlists
+    end
+
+    expect(described_class.validity(station: station, api_version: "v2")).to be_nil
+  end
+
   it "keeps a matching snapshot when fingerprint skip leaves the current row" do
     station, screen = station_with_screen
     create_playlist_station_hours = { "wed" => [ { "start" => "09:00", "end" => "21:00" } ] }

@@ -79,6 +79,36 @@ RSpec.describe 'OwnedScreens', type: :request do
       expect(response).to redirect_to(owned_screens_path)
     end
 
+    it 'invalidates a v2 package snapshot and omits the deleted screen on rebuild' do
+      sign_in_as(user)
+      screen = create(:screen, owner_organization: organization, station: station)
+      kept = create(:screen, station: station)
+      Playlists::EnqueueRegen.horizon_dates(station).each do |for_date|
+        playlist = create(
+          :playlist,
+          station: station,
+          for_date: for_date,
+          fingerprint: 'ready',
+          generated_at: Time.current
+        )
+        item = create(:playlist_item, playlist: playlist)
+        item.screens = [ screen, kept ]
+        item.save!
+      end
+      Playlists::PackageSnapshot.call(station: station, api_version: 'v2')
+
+      delete owned_screen_path(screen)
+
+      expect(response).to redirect_to(owned_screens_path)
+      expect(Playlists::PackageSnapshot.validity(station: station, api_version: 'v2')).to be_nil
+
+      rebuilt = Playlists::PackageSnapshot.call(station: station, api_version: 'v2')
+      screen_ids = rebuilt.payload.fetch('entries').flat_map { |entry| entry.fetch('screen_ids') }
+
+      expect(screen_ids).not_to include(screen.id)
+      expect(screen_ids).to include(kept.id)
+    end
+
     it 'refuses destroy when screen is in a broadcast point group' do
       sign_in_as(user)
       screen = create(:screen, owner_organization: organization, station: station)

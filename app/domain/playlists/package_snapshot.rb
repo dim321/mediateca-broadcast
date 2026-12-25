@@ -86,7 +86,10 @@ module Playlists
 
     def valid_snapshot(load_payload:)
       snapshot = load_snapshot(load_payload:)
-      snapshot if snapshot&.validity_key == current_validity_key
+      return unless snapshot
+
+      forget_horizon!
+      snapshot if snapshot.validity_key == current_validity_key
     end
 
     def load_snapshot(load_payload:)

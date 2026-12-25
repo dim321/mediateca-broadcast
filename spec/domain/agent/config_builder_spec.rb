@@ -224,6 +224,22 @@ RSpec.describe Agent::ConfigBuilder do
       expect(playlists.map { |playlist| playlist.reload.timeline_slots }).to all(be_present)
     end
 
+    it "does not change playlist updated_at when backfilling NULL timeline_slots" do
+      station = wiring_station
+      screen = wired_screen(station, ip: "192.168.33.182")
+      asset = create(:media_asset, :ready, :with_png_file)
+      playlists = cover_horizon_with_slot(station, screen, asset:)
+      stamped_at = Time.utc(2026, 10, 15, 12, 0, 0)
+      playlists.each do |playlist|
+        playlist.update_columns(fingerprint: "ready", timeline_slots: nil, updated_at: stamped_at)
+      end
+
+      described_class.call(station:)
+
+      expect(playlists.map { |playlist| playlist.reload.timeline_slots }).to all(be_present)
+      expect(playlists.map { |playlist| playlist.reload.updated_at }).to eq([ stamped_at, stamped_at ])
+    end
+
     it "matches the live digest after an on-air media destroy" do
       station = wiring_station
       screen = wired_screen(station, ip: "192.168.33.182")

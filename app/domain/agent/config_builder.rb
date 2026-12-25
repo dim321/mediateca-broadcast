@@ -35,8 +35,7 @@ module Agent
         next unless playlist.timeline_slots.nil? || playlist.fingerprint.nil?
 
         Playlist.current.where(id: playlist.id).update_all(
-          timeline_slots: ScreenTimelines.slots_by_screen_id(playlist),
-          updated_at: Time.current
+          timeline_slots: ScreenTimelines.slots_by_screen_id(playlist)
         )
       end
     end
