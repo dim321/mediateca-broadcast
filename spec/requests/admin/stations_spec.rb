@@ -596,20 +596,56 @@ RSpec.describe "Admin stations", type: :request do
     expect(station.reload.tv_monitor).to be_nil
   end
 
-  it "hides agent v2 package JSON behind a collapsed details disclosure" do
+  it "hides agent v2 package JSON behind a collapsed preview button" do
     station = create(:station, location: location)
 
     get admin_station_path(station)
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include(I18n.t("admin.stations.agent_package_v2"))
+    expect(response.body).to include(I18n.t("admin.stations.agent_package"))
 
-    details = Nokogiri::HTML(response.body).at_css('[data-testid="agent-package-json"]')
-    expect(details).to be_present
-    expect(details.name).to eq("details")
-    expect(details["open"]).to be_nil
-    expect(details.at_css("summary").text).to include(I18n.t("admin.stations.show_agent_package_json"))
-    expect(details.at_css("pre").text).to include("entries", "screen_map", "etag")
+    document = Nokogiri::HTML(response.body)
+    button = document.at_css('[data-testid="agent-package-json"]')
+    panel = document.at_css("#agent-package-v2-json")
+    expect(button.name).to eq("button")
+    expect(button.text).to include(I18n.t("admin.stations.show_agent_package_v2_json"))
+    expect(button["aria-expanded"]).to eq("false")
+    expect(panel.key?("hidden")).to be(true)
+    expect(panel.text).to include("entries", "screen_map", "etag")
+  end
+
+  it "shows the v3 package button beside the v2 package button" do
+    station = create(:station, location: location)
+
+    get admin_station_path(station)
+
+    document = Nokogiri::HTML(response.body)
+    buttons = document.css('[data-testid="agent-package-json"], [data-testid="agent-package-v3-json"]')
+    expect(buttons.map { |button| button.text.strip }).to eq(
+      [
+        I18n.t("admin.stations.show_agent_package_v2_json"),
+        I18n.t("admin.stations.show_agent_package_v3_json")
+      ]
+    )
+    expect(buttons.first.parent).to eq(buttons.last.parent)
+  end
+
+  it "hides agent v3 package JSON behind a collapsed preview button" do
+    station = create(:station, location: location)
+
+    get admin_station_path(station)
+
+    expect(response).to have_http_status(:ok)
+
+    document = Nokogiri::HTML(response.body)
+    button = document.at_css('[data-testid="agent-package-v3-json"]')
+    panel = document.at_css("#agent-package-v3-json")
+    expect(button.name).to eq("button")
+    expect(button.text).to include(I18n.t("admin.stations.show_agent_package_v3_json"))
+    expect(button["aria-expanded"]).to eq("false")
+    expect(panel.key?("hidden")).to be(true)
+    expect(panel.text).to include("catalog", "entries", "etag")
+    expect(panel.text).not_to include("screen_map")
   end
 
   it "renders agent v1 config JSON on show" do

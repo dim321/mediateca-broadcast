@@ -63,6 +63,8 @@ RSpec.describe "Api::Agent::V2::Packages", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.headers["Cache-Control"]).to include("private").and include("must-revalidate")
       expect(response.parsed_body["entries"].pluck("media").pluck("id")).to eq([ today_asset.id, tomorrow_asset.id ])
+      expect(response.parsed_body["entries"].first).to have_key("media")
+      expect(response.parsed_body).to have_key("screen_map")
 
       get "/api/agent/v1/package", headers: agent_authorization_headers(token), as: :json
 
