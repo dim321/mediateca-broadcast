@@ -48,6 +48,7 @@ Rails.application.routes.draw do
       resources :broadcast_portraits
       resources :stations do
         resource :playlist, only: :show, controller: "station_playlists"
+        get "packages/:version", to: "station_packages#show", as: :package, constraints: { version: /v2|v3/ }
         resource :screen_refresh, only: :create, controller: "station_screen_refreshes"
 
         member do
