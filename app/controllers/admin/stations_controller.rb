@@ -21,6 +21,7 @@ module Admin
       @telemetry = @station.telemetry_snapshot
       @screen_telemetry = @station.screen_telemetry_snapshots.includes(:screen).order(:screen_id)
       @agent_package = Playlists::PackageFromPlaylists.call(station: @station)
+      @agent_package_v3 = Playlists::PackageV3FromPlaylists.call(station: @station)
       @agent_config = Agent::ConfigBuilder.call(station: @station)
     end
 

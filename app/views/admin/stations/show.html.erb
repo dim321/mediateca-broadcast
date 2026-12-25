@@ -264,13 +264,39 @@
 </div>
 
 <div class="mt-6 bg-white border border-gray-200 rounded-lg p-6">
-  <h2 class="mb-4 text-lg font-medium text-gray-900"><%= t("admin.stations.agent_package_v2") %></h2>
-  <details data-testid="agent-package-json" class="group">
-    <summary class="<%= admin_secondary_button_class %> cursor-pointer list-none w-fit [&::-webkit-details-marker]:hidden">
-      <%= t("admin.stations.show_agent_package_json") %>
-    </summary>
-    <pre class="mt-4 overflow-x-auto rounded-lg bg-gray-50 p-4 text-xs text-gray-900 whitespace-pre"><%= JSON.pretty_generate(@agent_package) %></pre>
-  </details>
+  <h2 class="mb-4 text-lg font-medium text-gray-900"><%= t("admin.stations.agent_package") %></h2>
+  <div data-controller="package-preview">
+    <div class="flex flex-wrap gap-3">
+      <button type="button"
+              class="<%= admin_secondary_button_class %>"
+              data-testid="agent-package-json"
+              data-action="package-preview#toggle"
+              data-package-preview-panel-param="v2"
+              aria-controls="agent-package-v2-json"
+              aria-expanded="false">
+        <%= t("admin.stations.show_agent_package_v2_json") %>
+      </button>
+      <button type="button"
+              class="<%= admin_secondary_button_class %>"
+              data-testid="agent-package-v3-json"
+              data-action="package-preview#toggle"
+              data-package-preview-panel-param="v3"
+              aria-controls="agent-package-v3-json"
+              aria-expanded="false">
+        <%= t("admin.stations.show_agent_package_v3_json") %>
+      </button>
+    </div>
+    <pre id="agent-package-v2-json"
+         hidden
+         data-package-preview-target="panel"
+         data-panel="v2"
+         class="mt-4 overflow-x-auto rounded-lg bg-gray-50 p-4 text-xs text-gray-900 whitespace-pre"><%= JSON.pretty_generate(@agent_package) %></pre>
+    <pre id="agent-package-v3-json"
+         hidden
+         data-package-preview-target="panel"
+         data-panel="v3"
+         class="mt-4 overflow-x-auto rounded-lg bg-gray-50 p-4 text-xs text-gray-900 whitespace-pre"><%= JSON.pretty_generate(@agent_package_v3) %></pre>
+  </div>
 </div>
 
 <div class="mt-6 bg-white border border-gray-200 rounded-lg p-6">

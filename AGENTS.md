@@ -21,7 +21,7 @@ Operator-run digital signage hub: organizations place media on shared screens, s
 |--------|-----|--------|
 | Cabinet `/` | Client managers / accountants | Pundit, Slim, daisyUI (`btn`, `alert`, …) |
 | Operator admin `/admin` | Operator org only | No Pundit; Flowbite utilities; **never** daisyUI classes |
-| Station agent `/api/agent` | Device, Bearer station token | JSON; v1 package frozen; v2 timed playlist entries |
+| Station agent `/api/agent` | Device, Bearer station token | JSON; v1 package frozen; v2 timed playlist entries; v3 compact catalog |
 
 Do not mix the two CSS worlds. Admin details: `.cursor/rules/flowbite-admin.mdc`. Cabinet Hotwire: `.cursor/rules/hotwire.mdc`.
 
@@ -50,7 +50,7 @@ Patterns:
 - Do not skip Guard or take ScreenLock inside `Playlists::GenerateForDate` (playlist lock namespace is `874_202`).
 - Broadcast-day clock is `locations.time_zone`. Advertising order grids use the **client organization** time zone.
 - Playlist items carry screens (`playlist_item_screens`). Screens of one station can sit in different groups.
-- `GET /api/agent/v1/package` stays overlapping-plan JSON (`Agent::PackageBuilder`). Do not add `schema_version` there. New agents use `GET /api/agent/v2/package` (`Playlists::PackageFromPlaylists`). Play events stay `POST /api/agent/v1/play_events`.
+- `GET /api/agent/v1/package` stays overlapping-plan JSON (`Agent::PackageBuilder`). Do not add `schema_version` there. `GET /api/agent/v2/package` stays frozen (`Playlists::PackageFromPlaylists`). Updated agents use `GET /api/agent/v3/package` (`Playlists::PackageV3FromPlaylists`). Play events stay `POST /api/agent/v1/play_events`.
 - Neutral filler: sequential offset from the epoch date, not `yday`; random = `Random.new(SHA256 digest)`, never `srand` / `String#hash`.
 - MVP1 name “Playlist” is today’s **Rotation** (clip catalog). `Playlist` is the station daily row.
 
@@ -63,7 +63,7 @@ Patterns:
 | `docs/plans/` | Implementation plans |
 | `docs/brainstorms/` | Design notes before a plan |
 | `docs/guides/` | Human onboarding / manager guide |
-| `specs/002-monitors-broadcast-tz/contracts/` | Agent API v1 (frozen) and v2 |
+| `specs/002-monitors-broadcast-tz/contracts/` | Agent API v1 (frozen), v2 (frozen), and v3 |
 
 Older `specs/001-*` and `.specify/` snapshots can lag the tree (they may still mention Devise/Sidekiq). Prefer `CONCEPTS.md`, `docs/solutions/`, and the current code.
 

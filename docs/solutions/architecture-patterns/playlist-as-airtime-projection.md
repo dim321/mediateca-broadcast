@@ -1,7 +1,7 @@
 ---
 title: Playlist as Airtime Projection
 date: 2026-09-02
-last_updated: 2026-09-22
+last_updated: 2026-12-24
 category: architecture-patterns
 module: playlists
 problem_type: architecture_pattern
@@ -11,7 +11,7 @@ applies_when:
   - Changing playlist generation, regen hooks, or agent package JSON
   - Tempted to treat playlist rows as airtime truth or certificate source
   - Adding occupy/cancel/reschedule side effects inside ScreenLock or Guard
-  - Mixing v1 overlapping-plan JSON with v2 timed entries
+  - Mixing v1 overlapping-plan JSON with v2 timed entries or v3 compact catalog
   - Choosing a time zone for for_date, insertions, or operating hours
 tags:
   - playlist
@@ -26,6 +26,7 @@ related_components:
   - Playlists::GenerateForDate
   - Playlists::EnqueueRegen
   - Playlists::PackageFromPlaylists
+  - Playlists::PackageV3FromPlaylists
   - OccupyWithPlan
   - Cancel
   - Reschedule
@@ -39,7 +40,7 @@ A station agent needs a deterministic daily document — commercial slots, fille
 
 The late-August 2026 brainstorm started from that slot writer and an on-the-fly `Agent::PackageBuilder`, with no portrait and no daily playlist row. Leaving the playlist virtual failed the ТЗ (no durable station×date document to join to `PlayLog`); a jsonb portrait was rejected because the grid had to be queryable rows. The fork was a persisted daily projection, not another occupy path. Occupancy stays on occupy/cancel/reschedule; generation is downstream. (session history)
 
-The shipped split is five parts (portrait, playlist, generator, regen, agent with two URLs):
+The shipped split is five parts (portrait, playlist, generator, regen, agent with three URLs):
 
 1. **Portrait** — operator template of the cyclic hour (`BroadcastPortrait` plus blocks). A row with `screen_id` nil is a fleet template (`app/models/broadcast_portrait.rb`, `scope :templates`). Creating a screen copies an assigned template via `Portraits::CopyTemplate` (`app/controllers/admin/screens_controller.rb`). Updating a screen with a `template_id` copies with `replace: true`. Screen operating hours default to the location (`inherit_operating_hours_from_location`); a screen may override. Do not put a portrait on the station.
 
@@ -49,7 +50,7 @@ The shipped split is five parts (portrait, playlist, generator, regen, agent wit
 
 4. **Regen** — `Playlists::EnqueueRegen` is called **after** occupy / cancel / reschedule / replace-clip succeed. It is not invoked inside the occupy transaction and is not an ActiveRecord callback. Cancel uses `update_columns`, so an `after_commit` on MediaPlan would miss it.
 
-5. **Agent** — two URLs, two builders. `GET /api/agent/v1/package` still builds overlapping MediaPlan JSON via `Agent::PackageBuilder` (`app/controllers/api/agent/v1/packages_controller.rb:8`). `GET /api/agent/v2/package` stitches current playlists via `Playlists::PackageFromPlaylists` (`app/controllers/api/agent/v2/packages_controller.rb:8`). A miss returns `entries: []` and enqueues generate; it never inlines `GenerateForDate` and never falls back to the v1 body.
+5. **Agent** — three URLs, three builders. `GET /api/agent/v1/package` still builds overlapping MediaPlan JSON via `Agent::PackageBuilder` (`app/controllers/api/agent/v1/packages_controller.rb:8`). `GET /api/agent/v2/package` stays frozen: it stitches current playlists via `Playlists::PackageFromPlaylists` with nested `media` and `screen_map` (`app/controllers/api/agent/v2/packages_controller.rb:8`). `GET /api/agent/v3/package` is the compact catalog: `Playlists::PackageV3FromPlaylists` lists media once, points entries at `media_id`, and clips finished positions from the body while hashing the unclipped compact projection. A miss returns empty entries (v3 also empty catalog) and enqueues generate; it never inlines `GenerateForDate` and never falls back to another version body.
 
 Historical product name “Playlist” in MVP1 is today’s **Rotation**. The 2026-08-01 hub plan recorded the rename (`docs/plans/2026-08-01-001-feat-broadcast-hub-mvp1-plan.md:46`, KTD5 at line 216). The `Playlist` model in this tree is the daily projection (`app/models/playlist.rb:29`), not a loop of clips. `Rotation` remains the catalog (`app/models/rotation.rb`). Do not confuse the two.
 
@@ -85,13 +86,15 @@ Clip replacement is not an occupancy rewrite: `Advertising::ReplaceClip` swaps t
 
 Other hooks (`from_station`, `from_location`, `from_screen`, `from_rotation`) exist for portrait, location hours, membership, and rotation edits. They are regen entry points, not occupancy writers.
 
-### Two package builders; v2 miss enqueues, never generates inline
+### Package builders; v2 stays frozen, v3 is compact, miss enqueues
 
 `Playlists::PackageFromPlaylists#call` asks `EnqueueRegen.horizon_dates(station)`, loads current playlists for those dates (`app/domain/playlists/package_from_playlists.rb:11-13`), computes `missing = dates - playlists.map(&:for_date)`, and if any dates are missing calls `EnqueueRegen.call` — not `GenerateForDate.call` (`app/domain/playlists/package_from_playlists.rb:13-14`). The JSON shape is `entries` plus `screen_map`; there is no `items` key. ETag is SHA-256 of the entries payload without package `generated_at` / `valid_until` (`app/domain/playlists/package_from_playlists.rb:16-17`, `app/domain/playlists/package_from_playlists.rb:69-76`). `valid_until` is `now + station.offline_cache_hours.hours` (`app/domain/playlists/package_from_playlists.rb:23`).
 
 v1 `Agent::PackageBuilder` is unchanged overlapping-plan JSON: active MediaPlans whose windows overlap `[now, horizon]`, nested rotation items. `screen_map` maps screen id to `media_plan_id` values (`app/domain/agent/package_builder.rb:10-16`, `app/domain/agent/package_builder.rb:106-110`). v2 `screen_map` maps screen id to entry indexes (`app/domain/playlists/package_from_playlists.rb:78-81`). `Api::Agent::V1::PackagesController#show` always `render json: package` after setting ETag; it does not call `stale?` (`app/controllers/api/agent/v1/packages_controller.rb:7-12`). Do not put `schema_version` on `/v1/package`. Do not generate playlists inside the agent GET.
 
-v2 `Api::Agent::V2::PackagesController#show` calls `PackageFromPlaylists`, then `stale?(etag: package[:etag], template: false)` (`app/controllers/api/agent/v2/packages_controller.rb:8-9`). Fresh body: 200 JSON. Matching `If-None-Match`: 304 (Rails `stale?` false branch, `app/controllers/api/agent/v2/packages_controller.rb:12-14`). Cache-Control is `private, must-revalidate` (`app/controllers/api/agent/v2/packages_controller.rb:19-21`). 304 belongs on v2 only.
+v2 `Api::Agent::V2::PackagesController#show` calls `PackageFromPlaylists`, then `stale?(etag: package[:etag], template: false)` (`app/controllers/api/agent/v2/packages_controller.rb:8-9`). Fresh body: 200 JSON. Matching `If-None-Match`: 304 (Rails `stale?` false branch, `app/controllers/api/agent/v2/packages_controller.rb:12-14`). Cache-Control is `private, must-revalidate` (`app/controllers/api/agent/v2/packages_controller.rb:19-21`). v2 keys, nested `media`, `screen_map`, and the entries-JSON ETag stay unchanged.
+
+v3 `Playlists::PackageV3FromPlaylists` loads the same horizon and enqueues the same missing dates. Catalog is unique media `{id, url, mime_type}` sorted by id. Entries carry `media_id` and no nested `media`. The 200 body keeps a position only while its end is strictly later than request `now`. ETag hashes the unclipped compact `{catalog, entries}` JSON, so a clip ending does not move 304. Contract: `specs/002-monitors-broadcast-tz/contracts/agent-api-v3.md`.
 
 ### Play events: playlist path if current exists in the horizon, else legacy
 
@@ -130,7 +133,7 @@ When operating hours for that weekday yield no windows, `GenerateForDate#build_e
 
 If the playlist becomes a second occupancy writer, FWW and Guard drift from what the agent plays: two sources of “who owns this hour” will disagree after the first cancel or reschedule. If regen hangs off AR callbacks, cancel’s `update_columns` (`app/domain/airtime/cancel.rb:20-28`) silently skips it and tomorrow’s current playlist keeps a dead commercial. If occupy generated inside the ScreenLock transaction (`app/domain/airtime/occupy_with_plan.rb:28-55`), playlist work would lengthen the exclusivity lock and mix two namespaces.
 
-If v2 miss fell back to v1 JSON, a new agent would treat overlapping plans as timed `entries`. If v2 generated inline on GET, a station fleet without current rows would thundering-herd `GenerateForDate` on the request thread. If 304/`stale?` were added to v1, the frozen overlapping-plan contract would change; it belongs on v2 only (`app/controllers/api/agent/v2/packages_controller.rb:9`).
+If v2 miss fell back to v1 JSON, a new agent would treat overlapping plans as timed `entries`. If v2 or v3 generated inline on GET, a station fleet without current rows would thundering-herd `GenerateForDate` on the request thread. If 304/`stale?` were added to v1, the frozen overlapping-plan contract would change; it belongs on v2 and v3. If v3 hashed the clipped body, every finished clip would bust 304 and force another download.
 
 If `StationDateLock` reused ScreenLock’s `874_201`, a station id equal to a screen id could deadlock or serialize unrelated writers. If NeutralPicker used `srand` or `yday`, two workers generating the same station-date would diverge, and year-boundary dates would jump. Location vs organization TZ looks like a bug until you remember orders are commercial documents and playlists are the station’s broadcast day (`app/models/location.rb:10`, `app/domain/playlists/enqueue_regen.rb:73`).
 
@@ -181,11 +184,11 @@ Apply this guidance when:
 - Plan: `docs/plans/2026-09-02-001-feat-broadcast-portrait-playlist-plan.md`
 - MVP1 rename Playlist → Rotation: `docs/plans/2026-08-01-001-feat-broadcast-hub-mvp1-plan.md`
 - Brainstorm: `docs/brainstorms/2026-08-27-media-plan-playlist-storage-brainstorm.md`
-- Contracts: `specs/002-monitors-broadcast-tz/contracts/agent-api-v1.md` (frozen), `specs/002-monitors-broadcast-tz/contracts/agent-api-v2.md`
+- Contracts: `specs/002-monitors-broadcast-tz/contracts/agent-api-v1.md` (frozen), `specs/002-monitors-broadcast-tz/contracts/agent-api-v2.md` (frozen), `specs/002-monitors-broadcast-tz/contracts/agent-api-v3.md`
 - Vocabulary: `CONCEPTS.md` (Broadcast portrait, Playlist, Rotation, Location time zone, Service theme, Screen operating hours)
 - Service themes: `docs/solutions/architecture-patterns/operator-service-theme-on-screen.md`
 - Occupy / cancel / reschedule: `app/domain/airtime/occupy_with_plan.rb`, `app/domain/airtime/cancel.rb`, `app/domain/airtime/reschedule.rb`
 - Locks: `app/domain/playlists/station_date_lock.rb` (`874_202`), `app/domain/airtime/screen_lock.rb` (`874_201`)
 - Generator / regen / picker: `app/domain/playlists/generate_for_date.rb`, `app/domain/playlists/enqueue_regen.rb`, `app/domain/playlists/neutral_picker.rb`
-- Agent: `app/domain/playlists/package_from_playlists.rb`, `app/domain/agent/package_builder.rb`, `app/controllers/api/agent/v2/packages_controller.rb`
+- Agent: `app/domain/playlists/package_from_playlists.rb`, `app/domain/playlists/package_v3_from_playlists.rb`, `app/domain/agent/package_builder.rb`, `app/controllers/api/agent/v2/packages_controller.rb`, `app/controllers/api/agent/v3/packages_controller.rb`
 - Play events: `app/domain/playlists/resolve_play_event.rb`
