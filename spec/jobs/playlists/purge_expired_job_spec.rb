@@ -45,7 +45,7 @@ RSpec.describe Playlists::PurgeExpiredJob, type: :job do
         for_date: Date.new(2026, 9, 16),
         status: "superseded",
         version: 2,
-        generated_at: 1.hour.ago
+        generated_at: 2.days.ago
       )
       stale = create(
         :playlist,
@@ -53,7 +53,7 @@ RSpec.describe Playlists::PurgeExpiredJob, type: :job do
         for_date: Date.new(2026, 9, 16),
         status: "superseded",
         version: 1,
-        generated_at: 7.hours.ago
+        generated_at: 4.days.ago
       )
 
       described_class.perform_now
@@ -85,7 +85,7 @@ RSpec.describe Playlists::PurgeExpiredJob, type: :job do
         :playlist,
         for_date: Date.new(2026, 9, 16),
         status: "superseded",
-        generated_at: 7.hours.ago
+        generated_at: 4.days.ago
       )
       item = create(:playlist_item, playlist: stale, position: 1)
       screen_link_id = item.playlist_item_screens.first.id

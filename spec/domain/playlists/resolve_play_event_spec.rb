@@ -108,4 +108,80 @@ RSpec.describe Playlists::ResolvePlayEvent do
     expect(result.organization).to eq(client)
     expect(result.media_asset).to eq(asset)
   end
+
+  it "accepts a superseded item generated more than 2 hours ago when the play is inside 48 hours" do
+    operator = create(:organization, :operator)
+    station, screen = station_setup
+    asset = create(:media_asset, :ready, :with_png_file, organization: operator)
+    create_current_item(station, screen, asset: create(:media_asset, :ready, :with_png_file), source_kind: "filler")
+    create_superseded_item(station, screen, asset: asset, generated_at: 12.hours.ago)
+
+    result = described_class.call(
+      station: station,
+      screen: screen,
+      media_asset_id: asset.id,
+      started_at: 10.hours.ago
+    )
+
+    expect(result.organization).to eq(operator)
+    expect(result.media_asset).to eq(asset)
+  end
+
+  it "prefers a current playlist item over a matching superseded item" do
+    operator = create(:organization, :operator)
+    client = create(:organization, :client)
+    station, screen = station_setup
+    asset = create(:media_asset, :ready, :with_png_file, organization: client)
+    plan = create(:media_plan, organization: client, status: :active)
+    create_current_item(station, screen, asset: asset, source_kind: "media_plan", media_plan: plan)
+    create_superseded_item(station, screen, asset: asset, generated_at: 3.hours.ago)
+
+    result = described_class.call(
+      station: station,
+      screen: screen,
+      media_asset_id: asset.id,
+      started_at: 1.hour.ago
+    )
+
+    expect(result.organization).to eq(client)
+  end
+
+  it "rejects a superseded item when the play started outside the 48 hour window" do
+    create(:organization, :operator)
+    station, screen = station_setup
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_current_item(station, screen, asset: create(:media_asset, :ready, :with_png_file), source_kind: "filler")
+    create_superseded_item(station, screen, asset: asset, generated_at: 50.hours.ago)
+
+    expect(
+      described_class.call(
+        station: station,
+        screen: screen,
+        media_asset_id: asset.id,
+        started_at: 49.hours.ago
+      )
+    ).to be_nil
+  end
+
+  def create_superseded_item(station, screen, asset:, generated_at:)
+    playlist = create(
+      :playlist,
+      station: station,
+      for_date: Date.new(2026, 9, 2),
+      generated_at: generated_at,
+      status: "superseded",
+      version: 1,
+      broadcast_day_starts_at: Time.utc(2026, 9, 2, 9, 0, 0)
+    )
+    create(
+      :playlist_item,
+      playlist: playlist,
+      media_asset: asset,
+      source_kind: "filler",
+      position: 1
+    ).tap do |item|
+      item.screens = [ screen ]
+      item.save!
+    end
+  end
 end

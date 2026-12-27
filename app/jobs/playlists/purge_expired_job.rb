@@ -8,7 +8,7 @@ module Playlists
     DATE_RETENTION = 14.days
     # Longer than ResolvePlayEvent::SUPERSEDED_WINDOW so a late play event still
     # finds the version the station was playing.
-    SUPERSEDED_RETENTION = 6.hours
+    SUPERSEDED_RETENTION = 3.days
 
     def perform
       purge_stale_superseded
