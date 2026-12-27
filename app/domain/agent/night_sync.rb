@@ -3,7 +3,7 @@
 module Agent
   # Hub-wide queue: one station at a time receives its nightly commands.
   class NightSync
-    LOCK_NAMESPACE = 874_203
+    LOCK_NAMESPACE = 874_204
     LOCK_KEY = 0
     TIMEOUT = 15.minutes
     NIGHT_TYPES = %w[flush_play_events sync_package].freeze
