@@ -645,6 +645,17 @@ RSpec.describe "Admin stations", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it "enqueues one pending report_telemetry when the station page opens" do
+    station = create(:station, location: location)
+
+    get admin_station_path(station)
+    get admin_station_path(station)
+
+    commands = station.agent_commands.pending.where(command_type: "report_telemetry")
+    expect(response).to have_http_status(:ok)
+    expect(commands.count).to eq(1)
+  end
+
   it "prints the wired screen port in the existing config preview" do
     travel_to(wiring_time) do
       station = wiring_station

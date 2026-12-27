@@ -15,6 +15,7 @@ module Admin
       @telemetry = @station.telemetry_snapshot
       @screen_telemetry = @station.screen_telemetry_snapshots.includes(:screen).order(:screen_id)
       enqueue_missing_horizon_playlists(@station)
+      Agent::Commands::EnqueueStation.call(station: @station, type: "report_telemetry")
       @agent_config = Agent::ConfigBuilder.call(station: @station)
     end
 
