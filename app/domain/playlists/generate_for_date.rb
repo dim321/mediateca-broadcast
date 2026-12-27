@@ -25,6 +25,7 @@ module Playlists
 
         entries = build_entries(screens)
         playlist = persist(current, fingerprint, entries)
+        enqueue_today_sync!(playlist)
         Result.new(playlist: playlist, warnings: warnings.uniq, skipped: nil)
       end
     end
@@ -56,6 +57,17 @@ module Playlists
       @anchor = window_starts.min
       emissions = screens.flat_map { |screen| emissions_for_screen(screen) }
       merge_emissions(emissions)
+    end
+
+    def enqueue_today_sync!(playlist)
+      location = station.location
+      today = Time.current.in_time_zone(location.time_zone).to_date
+      return unless playlist.for_date == today
+      return unless Location::OperatingHours.open_at?(
+        location.operating_hours, Time.current, location.time_zone
+      )
+
+      Agent::Commands::EnqueueStation.call(station: station, type: "sync_package")
     end
 
     def persist(current, fingerprint, entries)
