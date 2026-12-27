@@ -21,6 +21,10 @@ production:
     class: Playlists::DispatchHorizonJob
     queue: default
     schedule: every 15 minutes
+  agent_night_sync_tick:
+    class: Agent::NightSyncTickJob
+    queue: default
+    schedule: every minute
   purge_expired_playlists:
     class: Playlists::PurgeExpiredJob
     queue: default

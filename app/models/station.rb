@@ -44,6 +44,7 @@ class Station < ApplicationRecord
   has_one :telemetry_snapshot, class_name: "StationTelemetrySnapshot", dependent: :destroy
   has_many :screen_telemetry_snapshots, dependent: :destroy
   has_many :agent_commands, dependent: :destroy
+  has_many :night_syncs, class_name: "StationNightSync", dependent: :destroy, inverse_of: :station
 
   validates :name, presence: true, uniqueness: { scope: :location_id }
   validates :offline_cache_hours, numericality: { only_integer: true, greater_than: 0 }

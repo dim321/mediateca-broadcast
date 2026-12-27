@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_010100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_010200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -471,6 +471,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_010100) do
     t.check_constraint "medium::text = ANY (ARRAY['video'::character varying::text, 'audio'::character varying::text])", name: "service_themes_medium_video_or_audio"
   end
 
+  create_table "station_night_syncs", force: :cascade do |t|
+    t.bigint "station_id", null: false
+    t.date "local_date", null: false
+    t.string "status", default: "queued", null: false
+    t.datetime "issued_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["station_id", "local_date"], name: "index_station_night_syncs_on_station_id_and_local_date", unique: true
+    t.index ["station_id"], name: "index_station_night_syncs_on_station_id"
+    t.index ["status"], name: "index_station_night_syncs_on_status"
+  end
+
   create_table "station_package_snapshots", force: :cascade do |t|
     t.bigint "station_id", null: false
     t.string "api_version", null: false
@@ -623,6 +635,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_010100) do
   add_foreign_key "service_themes", "rotations", column: "header_start_rotation_id", on_delete: :restrict
   add_foreign_key "service_themes", "rotations", column: "neutral_rotation_id", on_delete: :restrict
   add_foreign_key "service_themes", "rotations", column: "welcome_rotation_id", on_delete: :restrict
+  add_foreign_key "station_night_syncs", "stations"
   add_foreign_key "station_package_snapshots", "stations", on_delete: :cascade
   add_foreign_key "station_stream_channels", "stations", on_delete: :cascade
   add_foreign_key "station_telemetry_snapshots", "stations"
