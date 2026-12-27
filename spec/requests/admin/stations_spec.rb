@@ -269,6 +269,32 @@ RSpec.describe "Admin stations", type: :request do
     expect(response.body).to include("text-amber-700")
   end
 
+  it "shows a command-poll stale hint when the station has never polled" do
+    station = create(:station, location: location)
+
+    get admin_station_path(station)
+
+    expect(response.body).to include(I18n.t("admin.stations.command_poll_stale_hint"))
+  end
+
+  it "hides the command-poll stale hint after a recent poll" do
+    station = create(:station, location: location)
+    station.update_columns(last_command_poll_at: Time.current)
+
+    get admin_station_path(station)
+
+    expect(response.body).not_to include(I18n.t("admin.stations.command_poll_stale_hint"))
+  end
+
+  it "shows a command-poll stale hint when the last poll is older than 180 seconds" do
+    station = create(:station, location: location)
+    station.update_columns(last_command_poll_at: 181.seconds.ago)
+
+    get admin_station_path(station)
+
+    expect(response.body).to include(I18n.t("admin.stations.command_poll_stale_hint"))
+  end
+
   it "shows per-screen reachable, agent_ok, url, and stream_port" do
     station = create(:station, location: location)
     screen = create(:screen, station:)

@@ -321,6 +321,12 @@ module AdminHelper
     reported_at < (now - (threshold_factor * interval).seconds)
   end
 
+  def admin_station_poll_stale?(last_command_poll_at, now: Time.current)
+    return true if last_command_poll_at.blank?
+
+    last_command_poll_at < (now - 180.seconds)
+  end
+
   def admin_telemetry_url(url, length: 56)
     return t("admin.crud.none") if url.blank?
 

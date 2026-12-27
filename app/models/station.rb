@@ -4,14 +4,15 @@
 #
 # Table name: stations
 #
-#  id                  :bigint           not null, primary key
-#  agent_token_digest  :string
-#  medium              :string           default("video"), not null
-#  name                :string           not null
-#  offline_cache_hours :integer          default(24), not null
-#  created_at          :datetime         not null
-#  updated_at          :datetime         not null
-#  location_id         :bigint           not null
+#  id                   :bigint           not null, primary key
+#  agent_token_digest   :string
+#  last_command_poll_at :datetime
+#  medium               :string           default("video"), not null
+#  name                 :string           not null
+#  offline_cache_hours  :integer          default(24), not null
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  location_id          :bigint           not null
 #
 # Indexes
 #
@@ -26,7 +27,7 @@ class Station < ApplicationRecord
   enum :medium, { video: "video", audio: "audio" }, default: :video
 
   def self.ransackable_attributes(_auth_object = nil)
-    %w[id agent_token_digest name offline_cache_hours medium created_at updated_at location_id]
+    %w[id agent_token_digest name offline_cache_hours medium created_at updated_at location_id last_command_poll_at]
   end
 
   def self.ransackable_associations(_auth_object = nil)

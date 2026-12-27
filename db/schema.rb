@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_010100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -532,6 +532,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_010000) do
     t.integer "offline_cache_hours", default: 24, null: false
     t.datetime "updated_at", null: false
     t.string "medium", default: "video", null: false
+    t.datetime "last_command_poll_at"
     t.index ["location_id", "name"], name: "index_stations_on_location_id_and_name", unique: true
     t.index ["location_id"], name: "index_stations_on_location_id"
     t.check_constraint "medium::text = ANY (ARRAY['video'::character varying::text, 'audio'::character varying::text])", name: "stations_medium_video_or_audio"

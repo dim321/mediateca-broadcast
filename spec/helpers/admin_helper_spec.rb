@@ -130,6 +130,22 @@ RSpec.describe AdminHelper, type: :helper do
     end
   end
 
+  describe "#admin_station_poll_stale?" do
+    let(:now) { Time.utc(2026, 12, 4, 12, 0, 0) }
+
+    it "is true when last_command_poll_at is blank" do
+      expect(helper.admin_station_poll_stale?(nil, now: now)).to be true
+    end
+
+    it "is false at 179 seconds" do
+      expect(helper.admin_station_poll_stale?(now - 179.seconds, now: now)).to be false
+    end
+
+    it "is true at 181 seconds" do
+      expect(helper.admin_station_poll_stale?(now - 181.seconds, now: now)).to be true
+    end
+  end
+
   describe "#admin_telemetry_url" do
     it "truncates long urls and keeps the full value in title" do
       url = "http://192.168.33.1:8091/#{'a' * 80}"

@@ -1122,6 +1122,8 @@ ru:
       show_agent_package_v2_json: Показать JSON (v2)
       show_agent_package_v3_json: Показать JSON (v3)
       agent_config_v1: Конфиг агента (v1)
+      command_poll_last: Последний опрос команд
+      command_poll_stale_hint: Нет опроса команд за последние 3 минуты
       telemetry: Телеметрия
       telemetry_empty: Снимка ещё не было.
       telemetry_reported_at: Время снимка
