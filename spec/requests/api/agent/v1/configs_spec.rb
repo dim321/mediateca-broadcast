@@ -18,6 +18,8 @@ RSpec.describe 'Api::Agent::V1::Configs', type: :request do
       expect(response.parsed_body).to eq(
         'station_id' => station.id,
         'offline_cache_hours' => 48,
+        'time_zone' => station.location.time_zone,
+        'operating_hours' => station.location.operating_hours,
         'screens' => [
           {
             'id' => screen.id,

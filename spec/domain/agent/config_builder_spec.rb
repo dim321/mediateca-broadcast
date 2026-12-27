@@ -18,6 +18,8 @@ RSpec.describe Agent::ConfigBuilder do
       expect(described_class.call(station:)).to eq(
         station_id: station.id,
         offline_cache_hours: 12,
+        time_zone: station.location.time_zone,
+        operating_hours: station.location.operating_hours,
         screens: [
           {
             id: screen.id,
