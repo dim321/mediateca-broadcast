@@ -146,6 +146,23 @@ RSpec.describe Playlists::ResolvePlayEvent do
     expect(result.organization).to eq(client)
   end
 
+  it "rejects a superseded item when the play started before that version was generated" do
+    create(:organization, :operator)
+    station, screen = station_setup
+    asset = create(:media_asset, :ready, :with_png_file)
+    create_current_item(station, screen, asset: create(:media_asset, :ready, :with_png_file), source_kind: "filler")
+    create_superseded_item(station, screen, asset: asset, generated_at: 2.hours.ago)
+
+    expect(
+      described_class.call(
+        station: station,
+        screen: screen,
+        media_asset_id: asset.id,
+        started_at: 3.hours.ago
+      )
+    ).to be_nil
+  end
+
   it "rejects a superseded item when the play started outside the 48 hour window" do
     create(:organization, :operator)
     station, screen = station_setup
