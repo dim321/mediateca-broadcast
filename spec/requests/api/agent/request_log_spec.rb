@@ -47,6 +47,32 @@ RSpec.describe "Agent request logging", type: :request do
     expect(logged.join).to include("station_id=#{station.id}")
   end
 
+  it "logs status 404 when an agent request raises RecordNotFound" do
+    token = SecureRandom.hex(16)
+    station = create(:station)
+    station.assign_agent_token!(token)
+    screen = create(:screen, station:)
+    logged = []
+    allow(Rails.logger).to receive(:info) { |msg| logged << msg.to_s }
+
+    post "/api/agent/v1/play_events",
+      params: {
+        events: [ {
+          screen_id: screen.id,
+          media_asset_id: 0,
+          started_at: Time.current.iso8601
+        } ]
+      },
+      headers: agent_authorization_headers(token),
+      as: :json
+
+    expect(response).to have_http_status(:not_found)
+    expect(logged.join).to include("path=/api/agent/v1/play_events")
+    expect(logged.join).to include("status=404")
+    expect(logged.join).to include("duration_ms=")
+    expect(logged.join).to include("station_id=#{station.id}")
+  end
+
   it "logs duration for agent uploads" do
     logged = []
     allow(Rails.logger).to receive(:info) { |msg| logged << msg.to_s }

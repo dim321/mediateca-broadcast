@@ -24,7 +24,13 @@ module Api
 
         def log_agent_request
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          error_status = nil
           yield
+        rescue StandardError => error
+          # rescue_from renders after this around_action unwinds, so response.status
+          # is still the default 200 while the exception is in flight.
+          error_status = ActionDispatch::ExceptionWrapper.status_code_for_exception(error.class.name)
+          raise
         ensure
           duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
           station_id = current_station&.id
@@ -33,7 +39,7 @@ module Api
           end
           Rails.logger.info(
             "agent_request station_id=#{station_id} method=#{request.request_method} " \
-            "path=#{request.path} status=#{response.status} duration_ms=#{duration_ms}"
+            "path=#{request.path} status=#{error_status || response.status} duration_ms=#{duration_ms}"
           )
         end
 

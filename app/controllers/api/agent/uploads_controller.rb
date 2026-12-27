@@ -36,12 +36,18 @@ module Api
 
       def log_agent_request
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        error_status = nil
         yield
+      rescue StandardError => error
+        # Action-level rescues already set the response. Unhandled errors still
+        # have the default 200 here; log the status Rails will return, then re-raise.
+        error_status = ActionDispatch::ExceptionWrapper.status_code_for_exception(error.class.name)
+        raise
       ensure
         duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
         Rails.logger.info(
           "agent_request station_id=#{@agent_request_station_id} method=#{request.request_method} " \
-          "path=#{request.path} status=#{response.status} duration_ms=#{duration_ms}"
+          "path=#{request.path} status=#{error_status || response.status} duration_ms=#{duration_ms}"
         )
       end
     end
