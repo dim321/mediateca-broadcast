@@ -46,5 +46,23 @@ FactoryBot.define do
       screen { nil }
       params { {} }
     end
+
+    trait :report_telemetry do
+      command_type { "report_telemetry" }
+      screen { nil }
+      params { {} }
+    end
+
+    trait :sync_package do
+      command_type { "sync_package" }
+      screen { nil }
+      params { {} }
+    end
+
+    trait :flush_play_events do
+      command_type { "flush_play_events" }
+      screen { nil }
+      params { {} }
+    end
   end
 end

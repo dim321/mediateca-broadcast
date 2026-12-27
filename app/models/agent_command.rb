@@ -33,7 +33,7 @@
 #
 class AgentCommand < ApplicationRecord
   SCREEN_TYPES = %w[start_stream restart_stream stop wake sleep screenshot record ensure_app install_apk].freeze
-  STATION_TYPES = %w[fetch_screens].freeze
+  STATION_TYPES = %w[fetch_screens report_telemetry sync_package flush_play_events].freeze
   TYPES = (SCREEN_TYPES + STATION_TYPES).freeze
   UPLOAD_TYPES = %w[screenshot record].freeze
 
@@ -79,8 +79,11 @@ class AgentCommand < ApplicationRecord
   private
 
   def screen_matches_command_scope
-    return errors.add(:screen, :invalid) if command_type == "fetch_screens" && screen.present?
-    return if command_type == "fetch_screens"
+    if AgentCommand::STATION_TYPES.include?(command_type)
+      return errors.add(:screen, :invalid) if screen.present?
+
+      return
+    end
     return errors.add(:screen, :blank) if screen.blank?
     return if station.present? && screen.station_id == station_id
 
