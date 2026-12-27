@@ -54,6 +54,28 @@ module Location::OperatingHours
     Array(hash[key] || hash[key.to_sym]).filter_map { |entry| normalized_window(entry) }
   end
 
+  def self.open_at?(hours, time, time_zone)
+    zone = time_zone.is_a?(ActiveSupport::TimeZone) ? time_zone : Time.find_zone!(time_zone)
+    local = time.in_time_zone(zone)
+    day_windows(hours, local.to_date).any? do |window|
+      start_at = local_wall_clock(zone, local.to_date, window[:start])
+      end_at = local_wall_clock(zone, local.to_date, window[:end])
+      start_at && end_at && local >= start_at && local < end_at
+    end
+  end
+
+  def self.night_started?(hours, time, time_zone)
+    hash = hours.is_a?(Hash) ? hours : {}
+    return false if DAY_KEYS.none? { |day| Array(hash[day] || hash[day.to_sym]).any? }
+
+    zone = time_zone.is_a?(ActiveSupport::TimeZone) ? time_zone : Time.find_zone!(time_zone)
+    local = time.in_time_zone(zone)
+    bounds = day_bounds(hash, local.to_date, zone)
+    return true if bounds.nil?
+
+    local >= bounds[:close]
+  end
+
   def self.day_bounds(hours, date, time_zone)
     windows = day_windows(hours, date)
     return if windows.empty?
