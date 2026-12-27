@@ -18,7 +18,7 @@ RSpec.describe Agent::ConfigBuilder do
       expect(described_class.call(station:)).to eq(
         station_id: station.id,
         offline_cache_hours: 12,
-        time_zone: station.location.time_zone,
+        time_zone: "Etc/UTC",
         operating_hours: station.location.operating_hours,
         screens: [
           {
@@ -28,6 +28,13 @@ RSpec.describe Agent::ConfigBuilder do
           }
         ]
       )
+    end
+
+    it "returns the IANA identifier when the location stores a Rails zone name" do
+      station = create(:station, location: create(:location, time_zone: "Krasnoyarsk"))
+
+      expect(described_class.call(station:)[:time_zone]).to eq("Asia/Krasnoyarsk")
+      expect(station.location.reload.time_zone).to eq("Krasnoyarsk")
     end
 
     it "includes device_kind when set on the screen" do

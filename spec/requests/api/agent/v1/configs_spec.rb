@@ -18,7 +18,7 @@ RSpec.describe 'Api::Agent::V1::Configs', type: :request do
       expect(response.parsed_body).to eq(
         'station_id' => station.id,
         'offline_cache_hours' => 48,
-        'time_zone' => station.location.time_zone,
+        'time_zone' => "Etc/UTC",
         'operating_hours' => station.location.operating_hours,
         'screens' => [
           {
@@ -28,6 +28,17 @@ RSpec.describe 'Api::Agent::V1::Configs', type: :request do
           }
         ]
       )
+    end
+
+    it "returns the IANA identifier when the location stores a Rails zone name" do
+      token = SecureRandom.hex(16)
+      station = create(:station, location: create(:location, time_zone: "Krasnoyarsk"))
+      station.assign_agent_token!(token)
+
+      get "/api/agent/v1/config", headers: agent_authorization_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["time_zone"]).to eq("Asia/Krasnoyarsk")
     end
 
     it "returns tv_monitor only when the station has settings" do
