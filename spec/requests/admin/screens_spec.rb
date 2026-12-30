@@ -63,6 +63,47 @@ RSpec.describe "Admin screens", type: :request do
       expect(form.at_css("input[name='date']")["value"]).to eq("2026-12-20")
       expect(form.at_css("input[type='submit']")["value"]).to eq(I18n.t("admin.screens.show_playlist"))
     end
+
+    it "places screenshot and station commands beside the details" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+
+      get admin_screen_path(screen)
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include(
+        "lg:grid-cols-2",
+        I18n.t("admin.screens.screenshot.title"),
+        I18n.t("admin.agent_commands.title")
+      )
+    end
+
+    it "omits the service theme from the screen details" do
+      theme = create(:service_theme, organization: operator_org, name: "УникальнаяТемаСалон")
+      screen = create(:screen, station: station, name: "Витрина 1")
+      create(:broadcast_portrait, :for_screen, screen: screen, service_theme: theme)
+
+      get admin_screen_path(screen)
+
+      expect(response.body).not_to include("УникальнаяТемаСалон")
+    end
+
+    it "links to the screen station" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+
+      get admin_screen_path(screen)
+
+      expect(response.body).to include(I18n.t("admin.screens.to_station"), admin_station_path(station))
+    end
+
+    it "omits url, buffer_ms and seconds from the station command form" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+
+      get admin_screen_path(screen)
+
+      form = Nokogiri::HTML(response.body).at_css("form[action='#{admin_screen_agent_commands_path(screen)}']")
+      expect(form.at_css("[name='agent_command[command_type]']")).to be_present
+      expect(form.css("[name='agent_command[url]'], [name='agent_command[buffer_ms]'], [name='agent_command[seconds]']")).to be_empty
+    end
   end
 
   describe "GET /admin/screens/:id/edit" do
@@ -92,6 +133,36 @@ RSpec.describe "Admin screens", type: :request do
         "screen_welcome_pick_strategy",
         "screen_close_pick_strategy",
         "screen_neutral_pick_strategy"
+      )
+    end
+
+    it "shows the current portrait and lists template portraits in the select" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+      create(:broadcast_portrait, :for_screen, screen: screen, name: "Салонный эфир")
+      create(:broadcast_portrait, :template, name: "Ночной шаблон")
+
+      get edit_admin_screen_path(screen)
+
+      select = Nokogiri::HTML(response.body).at_css("#screen_template_id")
+      selected = select.at_css("option[selected]")
+      expect(response).to have_http_status(:success)
+      expect(selected.text).to eq("Салонный эфир")
+      expect(selected["value"]).to eq("")
+      expect(select.css("option").map { |option| option.text }).to include("Салонный эфир", "Ночной шаблон")
+    end
+
+    it "places screenshot and station commands beside the form" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+
+      get edit_admin_screen_path(screen)
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include(
+        "lg:grid-cols-2",
+        I18n.t("admin.screens.screenshot.title"),
+        I18n.t("admin.agent_commands.title"),
+        I18n.t("admin.screens.to_station"),
+        admin_station_path(station)
       )
     end
   end
@@ -443,6 +514,55 @@ RSpec.describe "Admin screens", type: :request do
       expect(portrait.blocks.find_by!(kind: "filler").pick_strategy).to eq("sequential")
     end
 
+    it "does not enqueue regen when name or orientation change and the portrait stays" do
+      screen = create(:screen, station: station, name: "Витрина 1", orientation: :landscape)
+      portrait = create(:broadcast_portrait, :for_screen, screen: screen, name: "Салонный эфир")
+
+      expect {
+        patch admin_screen_path(screen), params: {
+          screen: {
+            location_id: location.id,
+            station_id: station.id,
+            name: "Витрина 2",
+            orientation: "portrait",
+            template_id: "",
+            inherit_operating_hours_from_location: "1"
+          }
+        }
+      }.not_to have_enqueued_job(Playlists::GenerateForDateJob)
+
+      screen.reload
+      expect(response).to redirect_to(admin_screen_path(screen))
+      expect(screen).to have_attributes(name: "Витрина 2", orientation: "portrait")
+      expect(screen.broadcast_portrait).to eq(portrait)
+    end
+
+    it "does not enqueue regen when custom hours are submitted unchanged" do
+      hours = Location::OperatingHours::DAY_KEYS.index_with { [ { "start" => "10:00", "end" => "23:59" } ] }
+      screen = create(
+        :screen,
+        station: station,
+        name: "Витрина 1",
+        inherit_operating_hours_from_location: false,
+        operating_hours: hours
+      )
+      create(:broadcast_portrait, :for_screen, screen: screen, name: "Салонный эфир")
+
+      expect {
+        patch admin_screen_path(screen), params: {
+          screen: {
+            location_id: location.id,
+            station_id: station.id,
+            name: "Витрина 1",
+            orientation: "landscape",
+            template_id: "",
+            inherit_operating_hours_from_location: "0",
+            operating_hours: hours.transform_values { |windows| windows.map { |window| { start: window["start"], end: window["end"] } } }
+          }
+        }
+      }.not_to have_enqueued_job(Playlists::GenerateForDateJob)
+    end
+
     it "enqueues regen when custom hours are saved (AE12)" do
       screen = create(:screen, station: station, name: "Витрина 1")
 
@@ -494,6 +614,17 @@ RSpec.describe "Admin screens", type: :request do
 
       expect(response).to have_http_status(:success)
       expect(response.body).not_to include(%(value="fetch_screens"))
+    end
+
+    it "queues a record command with the default length when seconds are omitted" do
+      post admin_screen_agent_commands_path(screen), params: {
+        agent_command: { command_type: "record" }
+      }
+
+      expect(response).to redirect_to(admin_screen_path(screen))
+      command = screen.agent_commands.pending.sole
+      expect(command.command_type).to eq("record")
+      expect(command.params["seconds"]).to eq(10)
     end
 
     it "shows the latest screenshot preview with open and download links" do

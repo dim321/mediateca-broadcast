@@ -1061,6 +1061,7 @@ ru:
       destroy_active_order: Нельзя удалить экран, пока на нём есть действующий рекламный заказ.
       destroy_restricted: Нельзя удалить экран, пока на него ссылаются другие данные.
       show_playlist: Показать плейлист
+      to_station: На станцию
       playlist:
         title: "Плейлист экрана %{name}"
         media_filter: Медиафайл

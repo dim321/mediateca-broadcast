@@ -1,5 +1,12 @@
 <% content_for :title, t("admin.crud.edit") %>
+<%= render "admin/screens/screenshot_head", screen: @screen, awaiting_screenshot: @awaiting_screenshot %>
 <div class="mb-4">
   <h1 class="text-2xl font-semibold text-gray-900"><%= t("admin.crud.edit") %> · <%= t("admin.nav.screens") %></h1>
 </div>
-<%= render "form", screen: @screen %>
+<div class="grid gap-6 lg:grid-cols-2 lg:items-start">
+  <%= render "form", screen: @screen, wide: true %>
+  <%= render "admin/screens/ops_sidebar",
+        screen: @screen,
+        command: @latest_screenshot,
+        commands: @agent_commands %>
+</div>

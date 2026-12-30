@@ -1,0 +1,5 @@
+<%# locals: screen:, command: %>
+<div class="bg-white border border-gray-200 rounded-lg p-6">
+  <h2 class="mb-4 text-lg font-medium text-gray-900"><%= t("admin.screens.screenshot.title") %></h2>
+  <%= render "admin/screens/screenshot_preview", screen: screen, command: command %>
+</div>

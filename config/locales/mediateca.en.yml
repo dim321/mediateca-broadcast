@@ -1051,6 +1051,7 @@ en:
       destroy_active_order: Cannot delete a screen while an active advertising order targets it.
       destroy_restricted: Cannot delete this screen while related records still exist.
       show_playlist: Show playlist
+      to_station: To station
       playlist:
         title: "Playlist for %{name}"
         media_filter: Media file

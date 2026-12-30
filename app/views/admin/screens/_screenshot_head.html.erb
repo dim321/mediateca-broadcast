@@ -1,0 +1,7 @@
+<%# locals: screen:, awaiting_screenshot: %>
+<% content_for :head do %>
+  <%= turbo_stream_from screen, :screenshot %>
+  <% if awaiting_screenshot %>
+    <meta http-equiv="refresh" content="2">
+  <% end %>
+<% end %>

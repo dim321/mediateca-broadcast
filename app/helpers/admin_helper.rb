@@ -216,6 +216,12 @@ module AdminHelper
     link_to admin_record_label(record), admin_record_path(record), class: "text-blue-700 hover:underline"
   end
 
+  def admin_screen_portrait_choices(screen)
+    templates = BroadcastPortrait.templates.order(:name).map { |portrait| [ portrait.name, portrait.id ] }
+    current_name = screen.broadcast_portrait&.name.presence || t("admin.crud.none")
+    [ [ current_name, "" ] ] + templates
+  end
+
   def admin_media_asset_reference_link(entry)
     case entry.kind
     when :rotation, :advertising_order
