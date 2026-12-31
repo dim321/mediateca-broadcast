@@ -4,8 +4,9 @@
   stations = Station.includes(:location).order("locations.name, stations.name")
   organizations = Organization.order(Arel.sql("CASE WHEN kind = 'operator' THEN 0 ELSE 1 END"), :name)
 %>
+<% wide = local_assigns.fetch(:wide, false) %>
 <%= form_with model: [ :admin, screen ],
-      class: "max-w-xl bg-white border border-gray-200 rounded-lg p-6",
+      class: "#{wide ? "" : "max-w-xl "}bg-white border border-gray-200 rounded-lg p-6",
       data: {
         controller: "screen-form",
         screen_form_auto_fill_name_value: screen.new_record?
@@ -75,10 +76,17 @@
 
   <div class="mb-5">
     <%= f.label :template_id, BroadcastPortrait.model_name.human, class: admin_label_class %>
-    <%= f.collection_select :template_id,
-          BroadcastPortrait.templates.order(:name), :id, :name,
-          { include_blank: screen.persisted? ? t("admin.screens.template_keep") : t("admin.screens.template_blank") },
-          { id: "screen_template_id", class: admin_select_class } %>
+    <% if screen.persisted? %>
+      <%= f.select :template_id,
+            options_for_select(admin_screen_portrait_choices(screen), screen.template_id.presence || ""),
+            {},
+            { id: "screen_template_id", class: admin_select_class } %>
+    <% else %>
+      <%= f.collection_select :template_id,
+            BroadcastPortrait.templates.order(:name), :id, :name,
+            { include_blank: t("admin.screens.template_blank") },
+            { id: "screen_template_id", class: admin_select_class } %>
+    <% end %>
   </div>
 
   <div class="mb-5 flex items-center gap-2">
@@ -119,6 +127,9 @@
 
   <div class="flex flex-wrap gap-3">
     <%= f.submit class: admin_primary_button_class %>
+    <% if screen.persisted? && screen.station %>
+      <%= link_to t("admin.screens.to_station"), admin_station_path(screen.station), class: admin_secondary_button_class %>
+    <% end %>
     <%= link_to t("admin.chrome.cancel"), admin_screens_path, class: admin_secondary_button_class %>
   </div>
 <% end %>

@@ -10,10 +10,8 @@ module Admin
 
     def show
       @screen = Screen.includes(:tags, :station, :owner_organization, :broadcast_point_groups,
-        broadcast_portrait: :service_theme).find(params[:id])
-      @agent_commands = @screen.agent_commands.order(issued_at: :desc).limit(20)
-      @latest_screenshot = AgentCommand.latest_screenshot_for(@screen)
-      @awaiting_screenshot = @screen.agent_commands.screenshots.pending.exists?
+        :broadcast_portrait).find(params[:id])
+      load_screen_ops
     end
 
 
@@ -49,7 +47,8 @@ module Admin
     end
 
     def edit
-      @screen = Screen.find(params[:id])
+      @screen = Screen.includes(:broadcast_portrait).find(params[:id])
+      load_screen_ops
     end
 
     def update
@@ -58,6 +57,7 @@ module Admin
       if audio_station_screen_full?(station, except_screen: @screen)
         @screen.assign_attributes(screen_params)
         @screen.errors.add(:station_id, :audio_station_full)
+        load_screen_ops
         render :edit, status: :unprocessable_content
         return
       end
@@ -70,6 +70,7 @@ module Admin
         end
         redirect_to admin_screen_path(@screen), notice: t("admin.crud.updated"), status: :see_other
       else
+        load_screen_ops
         render :edit, status: :unprocessable_content
       end
     end
@@ -106,6 +107,12 @@ module Admin
         tag_ids: [],
         operating_hours: hours
       )
+    end
+
+    def load_screen_ops
+      @agent_commands = @screen.agent_commands.order(issued_at: :desc).limit(20)
+      @latest_screenshot = AgentCommand.latest_screenshot_for(@screen)
+      @awaiting_screenshot = @screen.agent_commands.screenshots.pending.exists?
     end
 
     def default_template_id
