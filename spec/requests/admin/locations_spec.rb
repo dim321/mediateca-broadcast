@@ -69,7 +69,9 @@ RSpec.describe "Admin locations", type: :request do
     get new_admin_location_path
 
     expect(response).to have_http_status(:success)
-    expect(response.body).to include('name="location[operating_hours][mon][][start]"')
+    start_field = Nokogiri::HTML(response.body).at_css("input[name='location[operating_hours][mon][][start]']")
+    expect(start_field["type"]).to eq("text")
+    expect(start_field["placeholder"]).to eq(I18n.t("admin.fields.operating_hours.time_placeholder"))
     expect(response.body).to include(I18n.t("locations.edit.days.mon"))
     expect(response.body).to include(I18n.t("locations.edit.copy_monday_to_all"))
     expect(response.body).to include("data-operating-hours-copy-mon")

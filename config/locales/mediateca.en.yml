@@ -1283,10 +1283,12 @@ en:
           sat: Saturday
           sun: Sunday
         end: End
-        hint: The weekly schedule is used to calculate the commercial quota. Leave a day blank when closed.
+        hint: The weekly schedule is used to calculate the commercial quota. Leave a day blank when closed. Enter times in 24-hour format, for example 09:00 and 21:00.
         missing: Missing
         set: Set
         start: Start
+        time_hint: Time in 24-hour format, for example 09:00
+        time_placeholder: "HH:MM"
   enums:
     airtime_booking:
       status:

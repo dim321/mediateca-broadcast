@@ -44,6 +44,18 @@ RSpec.describe "Admin screens", type: :request do
       )
       expect(body).to include(%(selected="selected" value="#{operator_org.id}"))
     end
+
+    it "checks inherit location hours by default and hides the custom hours form" do
+      get new_admin_screen_path
+
+      document = Nokogiri::HTML(response.body)
+      checkbox = document.at_css("#screen_inherit_operating_hours_from_location")
+      hours = document.at_css("[data-screen-form-target='hours']")
+
+      expect(response).to have_http_status(:success)
+      expect(checkbox["checked"]).to eq("checked")
+      expect(hours["class"]).to include("hidden")
+    end
   end
 
   describe "GET /admin/screens/:id" do
@@ -149,6 +161,57 @@ RSpec.describe "Admin screens", type: :request do
       expect(selected.text).to eq("Салонный эфир")
       expect(selected["value"]).to eq("")
       expect(select.css("option").map { |option| option.text }).to include("Салонный эфир", "Ночной шаблон")
+    end
+
+    it "keeps inherit checked when the screen uses location hours" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+
+      get edit_admin_screen_path(screen)
+
+      document = Nokogiri::HTML(response.body)
+      checkbox = document.at_css("#screen_inherit_operating_hours_from_location")
+      hours = document.at_css("[data-screen-form-target='hours']")
+
+      expect(checkbox["checked"]).to eq("checked")
+      expect(hours["class"]).to include("hidden")
+    end
+
+    it "shows custom hours as 24-hour text fields when inherit is off" do
+      hours = Location::OperatingHours::DAY_KEYS.index_with { [ { "start" => "10:00", "end" => "23:59" } ] }
+      screen = create(
+        :screen,
+        station: station,
+        name: "Витрина 1",
+        inherit_operating_hours_from_location: false,
+        operating_hours: hours
+      )
+
+      get edit_admin_screen_path(screen)
+
+      document = Nokogiri::HTML(response.body)
+      checkbox = document.at_css("#screen_inherit_operating_hours_from_location")
+      start_field = document.at_css("input[name='screen[operating_hours][mon][][start]']")
+      end_field = document.at_css("input[name='screen[operating_hours][mon][][end]']")
+
+      expect(checkbox["checked"]).to be_nil
+      expect(document.at_css("[data-screen-form-target='hours']")["class"]).not_to include("hidden")
+      expect(start_field["type"]).to eq("text")
+      expect(end_field["type"]).to eq("text")
+      expect(start_field["value"]).to eq("10:00")
+      expect(end_field["value"]).to eq("23:59")
+      expect(start_field["pattern"]).to eq("([01][0-9]|2[0-3]):[0-5][0-9]")
+    end
+
+    it "does not reload the edit form while a screenshot command is pending" do
+      screen = create(:screen, station: station, name: "Витрина 1")
+      create(:agent_command, screen: screen, station: screen.station,
+        command_type: "screenshot", status: "pending")
+
+      get edit_admin_screen_path(screen)
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include("turbo-cable-stream-source")
+      expect(response.body).not_to include('http-equiv="refresh"')
     end
 
     it "places screenshot and station commands beside the form" do

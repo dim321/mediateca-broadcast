@@ -1,5 +1,8 @@
 <% record = local_assigns[:record] || location %>
 <% param_name = record.model_name.param_key %>
+<% time_pattern = "([01][0-9]|2[0-3]):[0-5][0-9]" %>
+<% time_placeholder = t("admin.fields.operating_hours.time_placeholder") %>
+<% time_title = t("admin.fields.operating_hours.time_hint") %>
 <div data-controller="operating-hours" class="mb-5">
   <p class="mb-2 text-sm text-gray-500"><%= t("admin.fields.operating_hours.hint") %></p>
   <div class="relative overflow-x-auto">
@@ -18,7 +21,13 @@
             <td class="px-4 py-2 text-gray-900"><%= t("locations.edit.days.#{day}") %></td>
             <td class="px-4 py-2">
               <input
-                type="time"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="5"
+                pattern="<%= time_pattern %>"
+                placeholder="<%= time_placeholder %>"
+                title="<%= time_title %>"
                 name="<%= param_name %>[operating_hours][<%= day %>][][start]"
                 value="<%= window['start'] || window[:start] %>"
                 class="<%= admin_input_class %>"
@@ -29,7 +38,13 @@
             </td>
             <td class="px-4 py-2">
               <input
-                type="time"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="5"
+                pattern="<%= time_pattern %>"
+                placeholder="<%= time_placeholder %>"
+                title="<%= time_title %>"
                 name="<%= param_name %>[operating_hours][<%= day %>][][end]"
                 value="<%= window['end'] || window[:end] %>"
                 class="<%= admin_input_class %>"

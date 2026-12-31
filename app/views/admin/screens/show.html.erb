@@ -1,5 +1,8 @@
 <% content_for :title, @screen.name %>
-<%= render "admin/screens/screenshot_head", screen: @screen, awaiting_screenshot: @awaiting_screenshot %>
+<%= render "admin/screens/screenshot_head",
+      screen: @screen,
+      awaiting_screenshot: @awaiting_screenshot,
+      poll_screenshot: true %>
 <div class="mb-4">
   <h1 class="text-2xl font-semibold text-gray-900"><%= @screen.name %></h1>
 </div>
