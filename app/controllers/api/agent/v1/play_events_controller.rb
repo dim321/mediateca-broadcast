@@ -23,7 +23,8 @@ module Api
           resolved = ::Playlists::ResolvePlayEvent.call(
             station: current_station,
             screen: screen,
-            media_asset_id: event[:media_asset_id]
+            media_asset_id: event[:media_asset_id],
+            started_at: event[:started_at]
           )
           raise ActiveRecord::RecordNotFound if resolved.nil?
 

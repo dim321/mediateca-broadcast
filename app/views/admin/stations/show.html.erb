@@ -14,6 +14,16 @@
     </div>
     <div><dt class="text-sm font-medium text-gray-500"><%= Station.human_attribute_name(:offline_cache_hours) %></dt><dd class="mt-1 text-sm text-gray-900"><%= @station.offline_cache_hours %></dd></div>
     <div><dt class="text-sm font-medium text-gray-500"><%= Station.human_attribute_name(:agent_token_digest) %></dt><dd class="mt-1 text-sm text-gray-900"><%= @station.agent_token_digest.present? ? t("admin.crud.token_set") : t("admin.crud.token_blank") %></dd></div>
+    <% poll_stale = admin_station_poll_stale?(@station.last_command_poll_at) %>
+    <div>
+      <dt class="text-sm font-medium text-gray-500"><%= t("admin.stations.command_poll_last") %></dt>
+      <dd class="mt-1 text-sm <%= poll_stale ? "text-amber-700" : "text-gray-900" %>">
+        <%= @station.last_command_poll_at.present? ? admin_telemetry_age(@station.last_command_poll_at) : t("admin.crud.none") %>
+        <% if poll_stale %>
+          <span class="ml-1 text-xs font-medium text-amber-700"><%= t("admin.stations.command_poll_stale_hint") %></span>
+        <% end %>
+      </dd>
+    </div>
   </dl>
 </div>
 

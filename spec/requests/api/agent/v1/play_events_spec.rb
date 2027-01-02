@@ -93,6 +93,39 @@ RSpec.describe 'Api::Agent::V1::PlayEvents', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    it "accepts a night flush for a superseded item generated more than 2 hours ago" do
+      operator = create(:organization, :operator)
+      station = create(:station)
+      token = station.assign_agent_token!
+      screen = create(:screen, station:)
+      listed = create(:media_asset, :ready, :with_png_file, organization: operator)
+      aired = create(:media_asset, :ready, :with_png_file, organization: operator)
+      current = create(:playlist, station:, for_date: Date.current, generated_at: Time.current)
+      create(:playlist_item, playlist: current, media_asset: listed, source_kind: "filler", position: 1).tap do |item|
+        item.screens = [ screen ]
+        item.save!
+      end
+      superseded = create(
+        :playlist,
+        station:,
+        for_date: Date.current,
+        generated_at: 12.hours.ago,
+        status: "superseded",
+        version: 1
+      )
+      create(:playlist_item, playlist: superseded, media_asset: aired, source_kind: "filler", position: 1).tap do |item|
+        item.screens = [ screen ]
+        item.save!
+      end
+      started_at = 10.hours.ago
+
+      expect do
+        post_play_event(screen:, media_asset: aired, started_at:, token:)
+      end.to change(PlayLog, :count).by(1)
+
+      expect(response).to have_http_status(:created)
+    end
+
     it 'returns 401 without an agent token' do
       post '/api/agent/v1/play_events', params: { events: [] }, as: :json
 

@@ -47,10 +47,19 @@ module Agent
         .to_a
     end
 
+    def iana_time_zone
+      stored = station.location.time_zone
+      ActiveSupport::TimeZone[stored]&.tzinfo&.identifier.presence || stored
+    rescue ArgumentError, TZInfo::InvalidTimezoneIdentifier
+      stored
+    end
+
     def build_payload(ports_by_screen_id)
       payload = {
         station_id: station.id,
         offline_cache_hours: station.offline_cache_hours,
+        time_zone: iana_time_zone,
+        operating_hours: station.location.operating_hours,
         screens: station.screens.order(:id).map { |screen| screen_payload(screen, ports_by_screen_id) }
       }
       payload[:tv_monitor] = tv_monitor_payload if station.tv_monitor

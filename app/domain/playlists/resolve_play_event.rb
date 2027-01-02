@@ -3,13 +3,14 @@
 module Playlists
   class ResolvePlayEvent < BaseService
     Result = Data.define(:organization, :media_asset)
-    SUPERSEDED_WINDOW = 2.hours
+    SUPERSEDED_WINDOW = 48.hours
 
-    def initialize(station:, screen:, media_asset_id:, now: Time.current)
+    def initialize(station:, screen:, media_asset_id:, started_at: nil, now: Time.current)
       @station = station
       @screen = screen
       @media_asset_id = media_asset_id
       @now = now
+      @started_at = coerce_time(started_at) || now
     end
 
     def call
@@ -22,7 +23,16 @@ module Playlists
 
     private
 
-    attr_reader :station, :screen, :media_asset_id, :now
+    attr_reader :station, :screen, :media_asset_id, :now, :started_at
+
+    def coerce_time(value)
+      return value if value.is_a?(Time) || value.is_a?(ActiveSupport::TimeWithZone)
+      return if value.blank?
+
+      Time.zone.parse(value.to_s)
+    rescue ArgumentError, TypeError
+      nil
+    end
 
     def current_playlist_in_horizon?
       station.playlists.current.where(for_date: EnqueueRegen.horizon_dates(station)).exists?
@@ -36,9 +46,11 @@ module Playlists
         .where(playlist_item_screens: { screen_id: screen.id })
         .where(media_asset_id: media_asset_id)
         .where(
-          "playlists.status = ? OR (playlists.status = ? AND playlists.generated_at >= ?)",
+          "playlists.status = ? OR (playlists.status = ? AND playlists.generated_at IS NOT NULL AND playlists.generated_at <= ? AND ? >= ?)",
           Playlist.statuses.fetch("current"),
           Playlist.statuses.fetch("superseded"),
+          started_at,
+          started_at,
           SUPERSEDED_WINDOW.ago
         )
         .order(Arel.sql("CASE WHEN playlists.status = 'current' THEN 0 ELSE 1 END"), "playlists.generated_at DESC")

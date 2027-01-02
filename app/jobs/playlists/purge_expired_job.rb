@@ -7,8 +7,9 @@ module Playlists
     BATCH_SIZE = 20
     DATE_RETENTION = 14.days
     # Longer than ResolvePlayEvent::SUPERSEDED_WINDOW so a late play event still
-    # finds the version the station was playing.
-    SUPERSEDED_RETENTION = 6.hours
+    # finds the version the station was playing. Horizon generation can stamp
+    # generated_at days before for_date, so retention follows for_date.
+    SUPERSEDED_RETENTION = ResolvePlayEvent::SUPERSEDED_WINDOW + 1.day
 
     def perform
       purge_stale_superseded
@@ -18,9 +19,9 @@ module Playlists
     private
 
     def purge_stale_superseded
-      cutoff = SUPERSEDED_RETENTION.ago
+      cutoff = Time.current.to_date - SUPERSEDED_RETENTION
       purge_in_batches(
-        Playlist.superseded.where("generated_at IS NULL OR generated_at < ?", cutoff)
+        Playlist.superseded.where("generated_at IS NULL OR for_date < ?", cutoff)
       )
     end
 

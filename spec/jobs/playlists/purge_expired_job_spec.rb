@@ -45,15 +45,15 @@ RSpec.describe Playlists::PurgeExpiredJob, type: :job do
         for_date: Date.new(2026, 9, 16),
         status: "superseded",
         version: 2,
-        generated_at: 1.hour.ago
+        generated_at: 2.days.ago
       )
       stale = create(
         :playlist,
         station: station,
-        for_date: Date.new(2026, 9, 16),
+        for_date: Date.new(2026, 9, 12),
         status: "superseded",
         version: 1,
-        generated_at: 7.hours.ago
+        generated_at: 4.days.ago
       )
 
       described_class.perform_now
@@ -83,9 +83,9 @@ RSpec.describe Playlists::PurgeExpiredJob, type: :job do
     travel_to Time.utc(2026, 9, 16, 12, 0, 0) do
       stale = create(
         :playlist,
-        for_date: Date.new(2026, 9, 16),
+        for_date: Date.new(2026, 9, 12),
         status: "superseded",
-        generated_at: 7.hours.ago
+        generated_at: 4.days.ago
       )
       item = create(:playlist_item, playlist: stale, position: 1)
       screen_link_id = item.playlist_item_screens.first.id
@@ -94,6 +94,44 @@ RSpec.describe Playlists::PurgeExpiredJob, type: :job do
 
       expect(PlaylistItem.find_by(id: item.id)).to be_nil
       expect(PlaylistItemScreen.find_by(id: screen_link_id)).to be_nil
+    end
+  end
+
+  it "keeps a superseded playlist generated more than 3 days ago when a play is still inside 48 hours" do
+    travel_to Time.utc(2026, 9, 16, 12, 0, 0) do
+      operator = create(:organization, :operator)
+      station = create(:station, location: create(:location, time_zone: "UTC"), offline_cache_hours: 72)
+      screen = create(:screen, station: station)
+      listed = create(:media_asset, :ready, :with_png_file, organization: operator)
+      aired = create(:media_asset, :ready, :with_png_file, organization: operator)
+      current = create(:playlist, station: station, for_date: Date.new(2026, 9, 16), generated_at: Time.current)
+      create(:playlist_item, playlist: current, media_asset: listed, source_kind: "filler", position: 1).tap do |item|
+        item.screens = [ screen ]
+        item.save!
+      end
+      superseded = create(
+        :playlist,
+        station: station,
+        for_date: Date.new(2026, 9, 16),
+        generated_at: 4.days.ago,
+        status: "superseded",
+        version: 1
+      )
+      create(:playlist_item, playlist: superseded, media_asset: aired, source_kind: "filler", position: 1).tap do |item|
+        item.screens = [ screen ]
+        item.save!
+      end
+
+      described_class.perform_now
+
+      expect(Playlist.find_by(id: superseded.id)).to eq(superseded)
+      result = Playlists::ResolvePlayEvent.call(
+        station: station,
+        screen: screen,
+        media_asset_id: aired.id,
+        started_at: 10.hours.ago
+      )
+      expect(result.media_asset).to eq(aired)
     end
   end
 

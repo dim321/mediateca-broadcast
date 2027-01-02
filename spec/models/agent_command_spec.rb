@@ -37,7 +37,9 @@ RSpec.describe AgentCommand, type: :model do
   describe "command types" do
     it "separates screen and station commands" do
       expect(described_class::SCREEN_TYPES).not_to include("fetch_screens")
-      expect(described_class::STATION_TYPES).to eq(%w[fetch_screens])
+      expect(described_class::STATION_TYPES).to eq(
+        %w[fetch_screens report_telemetry sync_package flush_play_events]
+      )
       expect(described_class::TYPES).to contain_exactly(
         *described_class::SCREEN_TYPES,
         *described_class::STATION_TYPES
@@ -48,6 +50,10 @@ RSpec.describe AgentCommand, type: :model do
   describe "command scope" do
     it "allows fetch_screens without a screen" do
       expect(build(:agent_command, :fetch_screens)).to be_valid
+    end
+
+    it "allows report_telemetry without a screen" do
+      expect(build(:agent_command, :report_telemetry)).to be_valid
     end
 
     it "rejects a screen command without a screen" do
@@ -79,6 +85,17 @@ RSpec.describe AgentCommand, type: :model do
 
       expect do
         create(:agent_command, :fetch_screens, station: station)
+      end.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
+  describe "pending sync_package uniqueness" do
+    it "allows only one pending sync_package per station" do
+      station = create(:station)
+      create(:agent_command, :sync_package, station: station)
+
+      expect do
+        create(:agent_command, :sync_package, station: station)
       end.to raise_error(ActiveRecord::RecordNotUnique)
     end
   end
